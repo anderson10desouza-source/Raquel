@@ -1,0 +1,293 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(id) {
+      return id is string && id.size() >= 5 && id.size() <= 160 && id.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email != null && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        userEmail() == 'anderson10desouza@gmail.com' ||
+        (
+          exists(/databases/$(database)/documents/staff_roles/$(userEmail())) &&
+          get(/databases/$(database)/documents/staff_roles/$(userEmail())).data.role == 'administrador'
+        )
+      );
+    }
+
+    function isVendor() {
+      return isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/staff_roles/$(userEmail())) &&
+        get(/databases/$(database)/documents/staff_roles/$(userEmail())).data.role == 'vendedor';
+    }
+
+    function isStaff() {
+      return isAdmin() || isVendor();
+    }
+
+    function isValidStorePublic(data) {
+      return data.keys().hasAll(['storeOpen', 'isLocked', 'expiryDate', 'pausedIds', 'updatedAt']) &&
+        data.keys().hasOnly(['storeOpen', 'isLocked', 'expiryDate', 'pausedIds', 'updatedAt']) &&
+        data.storeOpen is bool &&
+        data.isLocked is bool &&
+        data.expiryDate is string &&
+        data.expiryDate.size() >= 8 &&
+        data.expiryDate.size() <= 25 &&
+        data.expiryDate.matches('^[0-9]{2}/[0-9]{2}/[0-9]{4}( [0-9]{2}:[0-9]{2})?$') &&
+        data.pausedIds is list &&
+        data.pausedIds.size() <= 50 &&
+        (data.pausedIds.size() == 0 || data.pausedIds[0] is string) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStorePrivate(data) {
+      return data.keys().hasAll(['currentKey', 'ordersTodayBase', 'revenueTodayBase', 'updatedAt']) &&
+        data.keys().hasOnly(['currentKey', 'ordersTodayBase', 'revenueTodayBase', 'updatedAt']) &&
+        data.currentKey is string &&
+        data.currentKey.size() >= 4 &&
+        data.currentKey.size() <= 40 &&
+        data.currentKey.matches('^[A-Z0-9-]+$') &&
+        data.ordersTodayBase is number &&
+        data.ordersTodayBase >= 0 &&
+        data.revenueTodayBase is number &&
+        data.revenueTodayBase >= 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderCode',
+          'deliveryMode',
+          'paymentMethod',
+          'status',
+          'itemsSummary',
+          'addressOrNote',
+          'total',
+          'createdAtLabel',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderCode',
+          'customerName',
+          'customerPhone',
+          'deliveryMode',
+          'deliveryAddress',
+          'deliveryNeighborhood',
+          'deliveryReference',
+          'paymentMethod',
+          'changeFor',
+          'orderNotes',
+          'status',
+          'itemsSummary',
+          'addressOrNote',
+          'total',
+          'createdAtLabel',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.orderCode is string &&
+        data.orderCode.size() >= 4 &&
+        data.orderCode.size() <= 20 &&
+        data.orderCode.matches('^#RQ-[0-9]+$') &&
+        (!('customerName' in data) || (data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80)) &&
+        (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() >= 8 && data.customerPhone.size() <= 25)) &&
+        data.deliveryMode in ['entrega', 'retirada'] &&
+        (!('deliveryAddress' in data) || (data.deliveryAddress is string && data.deliveryAddress.size() >= 1 && data.deliveryAddress.size() <= 200)) &&
+        (!('deliveryNeighborhood' in data) || (data.deliveryNeighborhood is string && data.deliveryNeighborhood.size() <= 100)) &&
+        (!('deliveryReference' in data) || (data.deliveryReference is string && data.deliveryReference.size() <= 180)) &&
+        data.paymentMethod in ['Pix', 'Cartão', 'Dinheiro'] &&
+        (!('changeFor' in data) || (data.changeFor is string && data.changeFor.size() <= 40)) &&
+        (!('orderNotes' in data) || (data.orderNotes is string && data.orderNotes.size() <= 250)) &&
+        data.status in ['Novo', 'Em preparo', 'Pronto'] &&
+        data.itemsSummary is string &&
+        data.itemsSummary.size() >= 1 &&
+        data.itemsSummary.size() <= 500 &&
+        data.addressOrNote is string &&
+        data.addressOrNote.size() >= 1 &&
+        data.addressOrNote.size() <= 300 &&
+        data.total is number &&
+        data.total > 0 &&
+        data.total <= 10000 &&
+        data.createdAtLabel is string &&
+        data.createdAtLabel.size() >= 1 &&
+        data.createdAtLabel.size() <= 30 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNewOrder(data) {
+      return isValidOrder(data) &&
+        data.keys().hasAll([
+          'customerName',
+          'customerPhone',
+          'deliveryAddress',
+          'deliveryNeighborhood',
+          'deliveryReference',
+          'changeFor',
+          'orderNotes'
+        ]) &&
+        (
+          data.deliveryMode == 'retirada' ||
+          (data.deliveryAddress.size() >= 3 && data.deliveryNeighborhood.size() >= 2)
+        );
+    }
+
+    function isValidStaffRole(data) {
+      return data.keys().hasAll(['email', 'login', 'role', 'name', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'login', 'role', 'name', 'createdAt']) &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 160 &&
+        data.login is string &&
+        data.login.size() >= 3 &&
+        data.login.size() <= 160 &&
+        data.role in ['vendedor', 'administrador'] &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVendorLogin(data) {
+      return data.keys().hasAll(['login', 'name', 'salt', 'passwordHash', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['login', 'name', 'salt', 'passwordHash', 'active', 'createdAt', 'updatedAt']) &&
+        data.login is string &&
+        data.login.size() >= 3 &&
+        data.login.size() <= 60 &&
+        data.login.matches('^[a-z0-9_-]+$') &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        data.salt is string &&
+        data.salt.size() >= 16 &&
+        data.salt.size() <= 64 &&
+        data.passwordHash is string &&
+        data.passwordHash.size() == 64 &&
+        data.passwordHash.matches('^[a-f0-9]{64}$') &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    match /store/public {
+      allow get: if true;
+      allow create: if isStaff() && isValidStorePublic(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidStorePublic(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (
+          incoming().expiryDate == existing().expiryDate &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['storeOpen', 'isLocked', 'pausedIds', 'updatedAt'])
+        )
+      );
+    }
+
+    match /store/private {
+      allow get: if isStaff();
+      allow create: if isStaff() && isValidStorePrivate(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidStorePrivate(incoming()) && incoming().updatedAt == request.time;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isStaff() && isValidId(orderId);
+      allow list: if isStaff();
+      allow create: if isValidId(orderId) &&
+        isValidNewOrder(incoming()) &&
+        incoming().status == 'Novo' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          !exists(/databases/$(database)/documents/store/public) ||
+          (
+            get(/databases/$(database)/documents/store/public).data.storeOpen == true &&
+            get(/databases/$(database)/documents/store/public).data.isLocked == false
+          )
+        );
+      allow update: if isStaff() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().orderCode == existing().orderCode &&
+        incoming().deliveryMode == existing().deliveryMode &&
+        incoming().paymentMethod == existing().paymentMethod &&
+        incoming().itemsSummary == existing().itemsSummary &&
+        incoming().addressOrNote == existing().addressOrNote &&
+        incoming().total == existing().total &&
+        incoming().createdAtLabel == existing().createdAtLabel &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'Pronto' &&
+            (
+              (existing().status == 'Novo' && incoming().status == 'Em preparo') ||
+              (existing().status == 'Em preparo' && incoming().status == 'Pronto')
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /staff_roles/{staffEmail} {
+      allow get: if isVerifiedEmail() && isValidEmailId(staffEmail) && (staffEmail == userEmail() || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidEmailId(staffEmail) &&
+        isValidStaffRole(incoming()) &&
+        incoming().email == staffEmail &&
+        incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidEmailId(staffEmail) && staffEmail != 'anderson10desouza@gmail.com';
+    }
+
+    match /vendor_logins/{loginId} {
+      allow get: if isStaff() && isValidId(loginId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(loginId) &&
+        isValidVendorLogin(incoming()) &&
+        incoming().login == loginId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(loginId) &&
+        isValidVendorLogin(incoming()) &&
+        incoming().login == existing().login &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(loginId);
+    }
+  }
+}

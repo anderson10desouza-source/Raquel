@@ -1,0 +1,473 @@
+<!DOCTYPE html><html lang="pt-BR" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de Controle do Vendedor — Raquel Hamburgueria</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="a47f63d4bfcbe7ba===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#FFB95B',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#B50716',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D92B2B',
+        'light-on-primary-container': '#FFF6F4',
+        'light-secondary': '#845400',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFA923',
+        'light-on-secondary-container': '#6A4200',
+        'light-tertiary': '#006084',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#007AA7',
+        'light-on-tertiary-container': '#F2F9FF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F7',
+        'light-on-background': '#281716',
+        'light-surface': '#FFF8F7',
+        'light-surface-dim': '#F2D3D0',
+        'light-surface-bright': '#FFF8F7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFF0EF',
+        'light-surface-container': '#FFE9E6',
+        'light-surface-container-high': '#FFE2DE',
+        'light-surface-container-highest': '#FBDBD8',
+        'light-on-surface': '#281716',
+        'light-surface-variant': '#FFDAD6',
+        'light-on-surface-variant': '#5C403D',
+        'light-outline': '#906F6C',
+        'light-outline-variant': '#E5BDB9',
+        'light-inverse-surface': '#3F2C2A',
+        'light-inverse-on-surface': '#FFEDEA',
+        'light-inverse-primary': '#FFB4AC',
+        'dark-primary': '#FFB4AC',
+        'dark-on-primary': '#690007',
+        'dark-primary-container': '#D92B2B',
+        'dark-on-primary-container': '#FFF6F4',
+        'dark-secondary': '#FFB95B',
+        'dark-on-secondary': '#462A00',
+        'dark-secondary-container': '#E59400',
+        'dark-on-secondary-container': '#553400',
+        'dark-tertiary': '#7FD0FF',
+        'dark-on-tertiary': '#00344A',
+        'dark-tertiary-container': '#007AA7',
+        'dark-on-tertiary-container': '#F2F9FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#1F0F0E',
+        'dark-on-background': '#FBDBD8',
+        'dark-surface': '#1F0F0E',
+        'dark-surface-dim': '#1F0F0E',
+        'dark-surface-bright': '#483432',
+        'dark-surface-container-lowest': '#190A09',
+        'dark-surface-container-low': '#281716',
+        'dark-surface-container': '#2C1B1A',
+        'dark-surface-container-high': '#382524',
+        'dark-surface-container-highest': '#43302E',
+        'dark-on-surface': '#FBDBD8',
+        'dark-surface-variant': '#5C403D',
+        'dark-on-surface-variant': '#E5BDB9',
+        'dark-outline': '#AC8884',
+        'dark-outline-variant': '#5C403D',
+        'dark-inverse-surface': '#FBDBD8',
+        'dark-inverse-on-surface': '#3F2C2A',
+        'dark-inverse-primary': '#BD111A',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'title': ['"Afacad Flux"', 'sans-serif'],
+        'body': ['"Afacad Flux"', 'sans-serif'],
+        'label': ['"Afacad Flux"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@400;600;700&amp;family=Sofia+Sans+Condensed:wght@700;800&amp;family=Spline+Sans+Mono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container dark:selection:bg-dark-primary-container selection:text-light-on-primary-container dark:selection:text-dark-on-primary-container">
+
+  <div class="min-h-screen w-full max-w-[430px] mx-auto bg-light-surface dark:bg-dark-surface flex flex-col relative pb-10">
+
+    <!-- Top Vendor Header -->
+    <header class="sticky top-0 z-30 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <div class="w-10 h-10 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">storefront</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-display text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface tracking-tight uppercase leading-none">RAQUEL • VENDEDOR</h1>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Painel de Controle</p>
+        </div>
+      </div>
+
+      <!-- Store Open/Closed Toggle -->
+      <button id="store-status-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant transition-colors duration-state-change ease-state-change shrink-0">
+        <span id="store-dot" class="inline-block w-2 h-2 rounded-full bg-success"></span>
+        <span id="store-label" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Aberta</span>
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-xl px-page-margin pt-gutter-lg">
+
+      <!-- Monthly Developer License Card -->
+      <section aria-label="Licença mensal do desenvolvedor">
+        <article id="license-card" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-9 h-9 rounded-md bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-center shrink-0">
+                <span id="license-icon" class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">verified_user</span>
+              </div>
+              <div>
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Licença Mensal</h2>
+                <p id="license-subtitle" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Liberada pelo desenvolvedor</p>
+              </div>
+            </div>
+            <span id="license-badge" data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center rounded-full bg-success text-on-success px-gutter-md py-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Ativa</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container p-gutter-md">
+            <div>
+              <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">Vencimento</span>
+              <span id="license-expiry" class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">26/12/2026</span>
+            </div>
+            <div>
+              <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">Chave atual</span>
+              <span id="license-current-key" class="font-mono text-mono-md text-accent tabular-nums">RAQUEL-1126</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="dev-password-input" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Senha de liberação do desenvolvedor
+            </label>
+            <div class="flex items-center gap-gutter-sm">
+              <input id="dev-password-input" type="text" placeholder="Digite a senha mensal" class="flex-1 min-w-0 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase placeholder:normal-case placeholder:font-body placeholder:text-body-sm placeholder:text-light-outline dark:placeholder:text-dark-outline">
+              <button id="validate-key-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="shrink-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label transition-transform duration-state-change active:scale-95">
+                <span data-design-text-token="label-lg" class="text-label-lg">Liberar</span>
+              </button>
+            </div>
+            <p id="license-msg" class="hidden font-body text-body-sm text-success">Licença renovada com sucesso por mais 30 dias.</p>
+          </div>
+
+          <div class="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Testar estado de vencimento</span>
+            <button id="toggle-lock-sim" type="button" class="font-label text-label-sm text-accent underline underline-offset-2">
+              Simular bloqueio
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Today Metrics -->
+      <section aria-label="Resumo de hoje" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <article class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Pedidos hoje</span>
+            <span class="material-symbols-outlined text-[18px] text-accent" aria-hidden="true">receipt_long</span>
+          </div>
+          <span class="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">18</span>
+        </article>
+
+        <article class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Faturamento</span>
+            <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">payments</span>
+          </div>
+          <span class="font-headline text-headline-lg-mobile text-accent tabular-nums">R$ 642,00</span>
+        </article>
+      </section>
+
+      <!-- Vendor Tabs: Pedidos | Cardápio -->
+      <section aria-label="Gestão de pedidos e cardápio" class="flex flex-col gap-gutter-md relative">
+        <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full">
+          <div role="tablist" aria-label="Seções do vendedor" class="grid grid-cols-2 gap-gutter-sm">
+            <button role="tab" id="tab-orders" data-tab="orders" aria-selected="true" aria-controls="panel-orders" tabindex="0" class="vendor-tab rounded-full px-gutter-lg py-gutter-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label">
+              <span data-design-text-token="label-lg" class="text-label-lg">Pedidos (2)</span>
+            </button>
+            <button role="tab" id="tab-menu-mgmt" data-tab="menu" aria-selected="false" aria-controls="panel-menu" tabindex="-1" class="vendor-tab rounded-full px-gutter-lg py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label">
+              <span data-design-text-token="label-lg" class="text-label-lg">Cardápio</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel: Pedidos -->
+        <div role="tabpanel" id="panel-orders" aria-labelledby="tab-orders" class="vendor-panel flex flex-col gap-gutter-md">
+          <!-- Order 1 -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-mono text-mono-md text-accent tabular-nums">#RQ-408</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">• Entrega • Pix</span>
+              </div>
+              <span class="order-status-pill rounded-full bg-warning text-on-warning px-gutter-sm py-0.5 font-label text-label-sm">Novo</span>
+            </header>
+            <p class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+              1x 2 Especial da Casa, 1x 3 X - Calabresa
+            </p>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Rua das Palmeiras, 145 — Centro
+            </p>
+            <footer class="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <span class="font-headline text-title-lg text-accent tabular-nums">R$ 50,00</span>
+              <button type="button" onclick="advanceOrder(this)" data-component-id="button-order-action" data-component-type="button" data-component-variant="primary" class="rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-xs font-label text-label-lg">
+                Aceitar pedido
+              </button>
+            </footer>
+          </article>
+
+          <!-- Order 2 -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-mono text-mono-md text-accent tabular-nums">#RQ-407</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">• Retirada • Cartão</span>
+              </div>
+              <span class="order-status-pill rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest text-light-on-surface dark:text-dark-on-surface px-gutter-sm py-0.5 font-label text-label-sm">Em preparo</span>
+            </header>
+            <p class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+              2x X-Tudo, 1x Coca-Cola 1L
+            </p>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Cliente retira no balcão em 15 min
+            </p>
+            <footer class="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <span class="font-headline text-title-lg text-accent tabular-nums">R$ 64,00</span>
+              <button type="button" onclick="advanceOrder(this)" data-component-id="button-order-action" data-component-type="button" data-component-variant="primary" class="rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-xs font-label text-label-lg">
+                Marcar pronto
+              </button>
+            </footer>
+          </article>
+        </div>
+
+        <!-- Panel: Cardápio (Availability Management) -->
+        <div role="tabpanel" id="panel-menu" aria-labelledby="tab-menu-mgmt" class="vendor-panel hidden flex flex-col gap-gutter-sm">
+          <div class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">2 Especial da Casa</p>
+              <p class="font-body text-body-sm text-accent tabular-nums">R$ 30,00 • Hambúrgueres</p>
+            </div>
+            <button type="button" onclick="toggleItemAvail(this)" class="rounded-full bg-success text-on-success px-gutter-md py-gutter-xs font-label text-label-sm shrink-0">Disponível</button>
+          </div>
+          <div class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">3 X - Calabresa</p>
+              <p class="font-body text-body-sm text-accent tabular-nums">R$ 20,00 • Hambúrgueres</p>
+            </div>
+            <button type="button" onclick="toggleItemAvail(this)" class="rounded-full bg-success text-on-success px-gutter-md py-gutter-xs font-label text-label-sm shrink-0">Disponível</button>
+          </div>
+          <div class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Batatinha com Bacon e Cheddar</p>
+              <p class="font-body text-body-sm text-accent tabular-nums">R$ 15,00 • Batatinhas</p>
+            </div>
+            <button type="button" onclick="toggleItemAvail(this)" class="rounded-full bg-success text-on-success px-gutter-md py-gutter-xs font-label text-label-sm shrink-0">Disponível</button>
+          </div>
+          <div class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Coca-Cola 1L</p>
+              <p class="font-body text-body-sm text-accent tabular-nums">R$ 12,00 • Bebidas</p>
+            </div>
+            <button type="button" onclick="toggleItemAvail(this)" class="rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm shrink-0">Pausado</button>
+          </div>
+        </div>
+
+        <!-- Locked Overlay Notice (shown when simulating expired monthly license) -->
+        <div id="locked-overlay-banner" class="hidden rounded-lg bg-light-error-container dark:bg-dark-error-container border border-light-error dark:border-dark-error p-gutter-lg flex flex-col items-center text-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[32px] text-light-on-error-container dark:text-dark-on-error-container" aria-hidden="true">lock</span>
+          <h3 class="font-headline text-headline-md text-light-on-error-container dark:text-dark-on-error-container">Sistema bloqueado por vencimento</h3>
+          <p class="font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
+            Solicite a senha mensal ao desenvolvedor e insira acima para reativar pedidos e edição do cardápio.
+          </p>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    let storeOpen = true;
+    let isLocked = false;
+
+    document.getElementById('store-status-btn').addEventListener('click', () => {
+      storeOpen = !storeOpen;
+      const dot = document.getElementById('store-dot');
+      const label = document.getElementById('store-label');
+      dot.className = storeOpen ? 'inline-block w-2 h-2 rounded-full bg-success' : 'inline-block w-2 h-2 rounded-full bg-light-primary-container dark:bg-dark-primary-container';
+      label.textContent = storeOpen ? 'Aberta' : 'Fechada';
+    });
+
+    document.querySelectorAll('.vendor-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.vendor-tab').forEach((b) => {
+          const active = b === btn;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.tabIndex = active ? 0 : -1;
+          b.className = active
+            ? 'vendor-tab rounded-full px-gutter-lg py-gutter-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label'
+            : 'vendor-tab rounded-full px-gutter-lg py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label';
+        });
+        document.getElementById('panel-orders').classList.toggle('hidden', target !== 'orders');
+        document.getElementById('panel-menu').classList.toggle('hidden', target !== 'menu');
+      });
+    });
+
+    function setLockState(locked) {
+      isLocked = locked;
+      const badge = document.getElementById('license-badge');
+      const icon = document.getElementById('license-icon');
+      const subtitle = document.getElementById('license-subtitle');
+      const simBtn = document.getElementById('toggle-lock-sim');
+      const banner = document.getElementById('locked-overlay-banner');
+      const ordersPanel = document.getElementById('panel-orders');
+      const menuPanel = document.getElementById('panel-menu');
+
+      if (locked) {
+        badge.className = 'inline-flex items-center rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-md py-gutter-xs';
+        badge.querySelector('span').textContent = 'Bloqueada';
+        icon.textContent = 'lock';
+        icon.className = 'material-symbols-outlined text-[20px] text-light-error dark:text-dark-error';
+        subtitle.textContent = 'Licença mensal expirada';
+        simBtn.textContent = 'Voltar para ativa';
+        banner.classList.remove('hidden');
+        ordersPanel.classList.add('opacity-40', 'pointer-events-none');
+        menuPanel.classList.add('opacity-40', 'pointer-events-none');
+      } else {
+        badge.className = 'inline-flex items-center rounded-full bg-success text-on-success px-gutter-md py-gutter-xs';
+        badge.querySelector('span').textContent = 'Ativa';
+        icon.textContent = 'verified_user';
+        icon.className = 'material-symbols-outlined text-[20px] text-success';
+        subtitle.textContent = 'Liberada pelo desenvolvedor';
+        simBtn.textContent = 'Simular bloqueio';
+        banner.classList.add('hidden');
+        ordersPanel.classList.remove('opacity-40', 'pointer-events-none');
+        menuPanel.classList.remove('opacity-40', 'pointer-events-none');
+      }
+    }
+
+    document.getElementById('toggle-lock-sim').addEventListener('click', () => {
+      setLockState(!isLocked);
+    });
+
+    document.getElementById('validate-key-btn').addEventListener('click', () => {
+      const input = document.getElementById('dev-password-input');
+      const val = input.value.trim().toUpperCase();
+      const msg = document.getElementById('license-msg');
+      if (val) {
+        document.getElementById('license-current-key').textContent = val;
+      }
+      document.getElementById('license-expiry').textContent = '26/01/2027';
+      setLockState(false);
+      msg.classList.remove('hidden');
+      input.value = '';
+    });
+
+    function advanceOrder(btn) {
+      const card = btn.closest('article');
+      const pill = card.querySelector('.order-status-pill');
+      if (btn.textContent.trim() === 'Aceitar pedido') {
+        pill.textContent = 'Em preparo';
+        pill.className = 'order-status-pill rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest text-light-on-surface dark:text-dark-on-surface px-gutter-sm py-0.5 font-label text-label-sm';
+        btn.textContent = 'Marcar pronto';
+      } else {
+        pill.textContent = 'Pronto';
+        pill.className = 'order-status-pill rounded-full bg-success text-on-success px-gutter-sm py-0.5 font-label text-label-sm';
+        btn.textContent = 'Concluído';
+        btn.disabled = true;
+        btn.className = 'rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-lg py-gutter-xs font-label text-label-lg opacity-60 cursor-not-allowed';
+      }
+    }
+
+    function toggleItemAvail(btn) {
+      const isAvail = btn.textContent.trim() === 'Disponível';
+      if (isAvail) {
+        btn.textContent = 'Pausado';
+        btn.className = 'rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm shrink-0';
+      } else {
+        btn.textContent = 'Disponível';
+        btn.className = 'rounded-full bg-success text-on-success px-gutter-md py-gutter-xs font-label text-label-sm shrink-0';
+      }
+    }
+  </script>
+
+
+</body></html>

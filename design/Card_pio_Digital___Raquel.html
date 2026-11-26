@@ -1,0 +1,638 @@
+<!DOCTYPE html><html lang="pt-BR" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cardápio Digital — Raquel Hamburgueria</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="a47f63d4bfcbe7ba===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#FFB95B',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#B50716',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D92B2B',
+        'light-on-primary-container': '#FFF6F4',
+        'light-secondary': '#845400',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFA923',
+        'light-on-secondary-container': '#6A4200',
+        'light-tertiary': '#006084',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#007AA7',
+        'light-on-tertiary-container': '#F2F9FF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F7',
+        'light-on-background': '#281716',
+        'light-surface': '#FFF8F7',
+        'light-surface-dim': '#F2D3D0',
+        'light-surface-bright': '#FFF8F7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFF0EF',
+        'light-surface-container': '#FFE9E6',
+        'light-surface-container-high': '#FFE2DE',
+        'light-surface-container-highest': '#FBDBD8',
+        'light-on-surface': '#281716',
+        'light-surface-variant': '#FFDAD6',
+        'light-on-surface-variant': '#5C403D',
+        'light-outline': '#906F6C',
+        'light-outline-variant': '#E5BDB9',
+        'light-inverse-surface': '#3F2C2A',
+        'light-inverse-on-surface': '#FFEDEA',
+        'light-inverse-primary': '#FFB4AC',
+        'dark-primary': '#FFB4AC',
+        'dark-on-primary': '#690007',
+        'dark-primary-container': '#D92B2B',
+        'dark-on-primary-container': '#FFF6F4',
+        'dark-secondary': '#FFB95B',
+        'dark-on-secondary': '#462A00',
+        'dark-secondary-container': '#E59400',
+        'dark-on-secondary-container': '#553400',
+        'dark-tertiary': '#7FD0FF',
+        'dark-on-tertiary': '#00344A',
+        'dark-tertiary-container': '#007AA7',
+        'dark-on-tertiary-container': '#F2F9FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#1F0F0E',
+        'dark-on-background': '#FBDBD8',
+        'dark-surface': '#1F0F0E',
+        'dark-surface-dim': '#1F0F0E',
+        'dark-surface-bright': '#483432',
+        'dark-surface-container-lowest': '#190A09',
+        'dark-surface-container-low': '#281716',
+        'dark-surface-container': '#2C1B1A',
+        'dark-surface-container-high': '#382524',
+        'dark-surface-container-highest': '#43302E',
+        'dark-on-surface': '#FBDBD8',
+        'dark-surface-variant': '#5C403D',
+        'dark-on-surface-variant': '#E5BDB9',
+        'dark-outline': '#AC8884',
+        'dark-outline-variant': '#5C403D',
+        'dark-inverse-surface': '#FBDBD8',
+        'dark-inverse-on-surface': '#3F2C2A',
+        'dark-inverse-primary': '#BD111A',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'title': ['"Afacad Flux"', 'sans-serif'],
+        'body': ['"Afacad Flux"', 'sans-serif'],
+        'label': ['"Afacad Flux"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@400;600;700&amp;family=Sofia+Sans+Condensed:wght@700;800&amp;family=Spline+Sans+Mono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container dark:selection:bg-dark-primary-container selection:text-light-on-primary-container dark:selection:text-dark-on-primary-container">
+
+  <div class="min-h-screen w-full max-w-[430px] mx-auto bg-light-surface dark:bg-dark-surface flex flex-col relative pb-28">
+
+    <!-- Top Brand Header -->
+    <header class="sticky top-0 z-30 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <div class="w-10 h-10 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">lunch_dining</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-display text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface tracking-tight uppercase leading-none">RAQUEL</h1>
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Loja aberta" class="inline-block w-2 h-2 rounded-full bg-success shrink-0"></span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+            Aberto agora • (82) 99614-0221
+          </p>
+        </div>
+      </div>
+
+      <!-- Subtle Vendor License Status Button -->
+      <button id="open-license-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" aria-label="Status da licença mensal do sistema" class="inline-flex items-center gap-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high shrink-0">
+        <span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">verified_user</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Ativo</span>
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-xl px-page-margin pt-gutter-lg">
+
+      <!-- Search Input -->
+      <div class="relative">
+        <span class="material-symbols-outlined text-[20px] text-light-outline dark:text-dark-outline absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input id="menu-search" type="search" placeholder="Buscar lanche, batatinha ou bebida..." aria-label="Buscar no cardápio" class="w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-10 pr-4 py-2.5 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:border-light-primary-container dark:focus:border-dark-primary-container focus:ring-0">
+      </div>
+
+      <!-- Featured Hero Card -->
+      <section aria-label="Destaque da casa">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+          <div class="relative h-44 w-full bg-light-surface-container dark:bg-dark-surface-container">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKI4DTqJG0crzjRz6LB8VPHVvs_MOsoKSamA3Qa_YRx2PDPRfTJsqUqamqPd6IOT32V4Xtji7v05FOtuI20MNmzBOw5taGZhnXR31iZV_IzdyOz2d3GC31vlw-3xyT9IjEpztlq7kyU94KvJ00maYxKIi6ge3bMAIOecwNuBaZqlC0BHeG0rjA9fQ-acns1Nc1eebgYNE2RIasCJgkB225COxL2gLapIVZhDPO1auCD_cjn2M2avcU" alt="2 Especial da Casa com carne de sol, bacon, ovo e calabresa" class="w-full h-full object-cover" data-stitch-original-src="6a6d48574f2edafe===../../images/burger_especial.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-dark-surface via-dark-surface/40 to-transparent"></div>
+            <div class="absolute top-3 left-3">
+              <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-md py-gutter-xs">
+                <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase">Mais pedido</span>
+              </span>
+            </div>
+            <div class="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-gutter-sm">
+              <div>
+                <h2 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-dark-on-background leading-tight">2 Especial da Casa</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">Carne de sol, bacon, ovo, calabresa e hambúrguer</p>
+              </div>
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-accent tabular-nums shrink-0">R$ 30</span>
+            </div>
+          </div>
+          <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+              Pão Bola, Carne de Sol, ovo, bacon, calabresa, hambúrguer, queijo, presunto, alface e molho.
+            </p>
+            <button type="button" data-add-id="especial-casa" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="shrink-0 inline-flex items-center justify-center gap-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label transition-transform duration-state-change ease-state-change hover:opacity-90 active:scale-95">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg" class="text-label-lg">Adicionar</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Category Tabs -->
+      <section aria-label="Categorias do cardápio" class="flex flex-col gap-gutter-lg">
+        <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon" class="w-full">
+          <div role="tablist" aria-label="Categorias" class="flex items-center gap-gutter-sm overflow-x-auto no-scrollbar pb-gutter-xs">
+            <button role="tab" id="tab-hamburgueres" data-tab-target="hamburgueres" aria-selected="true" aria-controls="panel-hamburgueres" tabindex="0" class="tab-btn shrink-0 inline-flex items-center gap-gutter-xs rounded-full px-gutter-lg py-gutter-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lunch_dining</span>
+              <span data-design-text-token="label-lg" class="text-label-lg">Hambúrgueres</span>
+            </button>
+            <button role="tab" id="tab-batatinhas" data-tab-target="batatinhas" aria-selected="false" aria-controls="panel-batatinhas" tabindex="-1" class="tab-btn shrink-0 inline-flex items-center gap-gutter-xs rounded-full px-gutter-lg py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tapas</span>
+              <span data-design-text-token="label-lg" class="text-label-lg">Batatinhas</span>
+            </button>
+            <button role="tab" id="tab-bebidas" data-tab-target="bebidas" aria-selected="false" aria-controls="panel-bebidas" tabindex="-1" class="tab-btn shrink-0 inline-flex items-center gap-gutter-xs rounded-full px-gutter-lg py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">local_drink</span>
+              <span data-design-text-token="label-lg" class="text-label-lg">Bebidas</span>
+            </button>
+            <button role="tab" id="tab-sanduiches" data-tab-target="sanduiches" aria-selected="false" aria-controls="panel-sanduiches" tabindex="-1" class="tab-btn shrink-0 inline-flex items-center gap-gutter-xs rounded-full px-gutter-lg py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bakery_dining</span>
+              <span data-design-text-token="label-lg" class="text-label-lg">Sanduíches</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel: Hambúrgueres -->
+        <div role="tabpanel" id="panel-hamburgueres" aria-labelledby="tab-hamburgueres" class="tab-panel flex flex-col gap-gutter-md">
+          <div class="flex items-baseline justify-between">
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface uppercase">Hambúrgueres</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">8 opções</span>
+          </div>
+          <div id="list-hamburgueres" class="grid grid-cols-1 gap-gutter-md"></div>
+        </div>
+
+        <!-- Panel: Batatinhas -->
+        <div role="tabpanel" id="panel-batatinhas" aria-labelledby="tab-batatinhas" class="tab-panel hidden flex flex-col gap-gutter-md">
+          <div class="flex items-baseline justify-between">
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface uppercase">Batatinhas</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">4 opções</span>
+          </div>
+          <div id="list-batatinhas" class="grid grid-cols-1 gap-gutter-md"></div>
+        </div>
+
+        <!-- Panel: Bebidas -->
+        <div role="tabpanel" id="panel-bebidas" aria-labelledby="tab-bebidas" class="tab-panel hidden flex flex-col gap-gutter-md">
+          <div class="flex items-baseline justify-between">
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface uppercase">Bebidas</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">4 opções</span>
+          </div>
+          <div id="list-bebidas" class="grid grid-cols-1 gap-gutter-md"></div>
+        </div>
+
+        <!-- Panel: Sanduíches -->
+        <div role="tabpanel" id="panel-sanduiches" aria-labelledby="tab-sanduiches" class="tab-panel hidden flex flex-col gap-gutter-md">
+          <div class="flex items-baseline justify-between">
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface uppercase">Sanduíches</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">5 opções</span>
+          </div>
+          <div id="list-sanduiches" class="grid grid-cols-1 gap-gutter-md"></div>
+        </div>
+
+        <!-- Search Empty State -->
+        <div id="search-empty" class="hidden rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[32px] text-light-outline dark:text-dark-outline" aria-hidden="true">search_off</span>
+          <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Nenhum item encontrado</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tente buscar outro nome ou ingrediente.</p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Cart Bar -->
+    <div id="cart-bar" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-40 px-page-margin pb-gutter-lg pt-gutter-sm bg-gradient-to-t from-dark-surface via-dark-surface to-transparent">
+      <button id="open-cart-btn" data-component-id="button-cart-bar" data-component-type="button" data-component-variant="primary" type="button" class="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-3.5 flex items-center justify-between gap-gutter-md shadow-lg transition-transform duration-state-change ease-state-change active:scale-[0.99]">
+        <div class="flex items-center gap-gutter-sm">
+          <span id="cart-count-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[24px] h-[24px] px-gutter-xs rounded-full bg-accent text-dark-on-secondary font-label tabular-nums">
+            <span data-design-text-token="label-sm" class="text-label-sm">2</span>
+          </span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Ver sacola</span>
+        </div>
+        <span id="cart-total-label" data-design-text-token="title-md" class="font-headline text-title-md tabular-nums">R$ 50,00</span>
+      </button>
+    </div>
+
+    <!-- In-App Checkout Modal -->
+    <div id="checkout-modal" class="hidden fixed inset-0 z-50 bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-lowest/80 flex items-end justify-center">
+      <div class="w-full max-w-[430px] rounded-t-xl bg-light-surface-container-high dark:bg-dark-surface-container-high border-t border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-lg max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface uppercase">Seu Pedido</h2>
+          <button id="close-cart-btn" data-component-id="button-close-modal" data-component-type="button" data-component-variant="icon" type="button" aria-label="Fechar sacola" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div id="checkout-items-list" class="flex flex-col gap-gutter-sm"></div>
+
+        <div id="checkout-form-section" class="flex flex-col gap-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant pt-gutter-md">
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <button type="button" id="mode-delivery" class="delivery-mode-btn rounded-md px-gutter-md py-gutter-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg flex items-center justify-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delivery_dining</span>
+              <span>Entrega</span>
+            </button>
+            <button type="button" id="mode-pickup" class="delivery-mode-btn rounded-md px-gutter-md py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg flex items-center justify-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">storefront</span>
+              <span>Retirada</span>
+            </button>
+          </div>
+
+          <div id="address-wrap" class="flex flex-col gap-gutter-xs">
+            <label for="customer-address" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Endereço de entrega</label>
+            <input id="customer-address" type="text" value="Rua das Palmeiras, 145 — Centro" class="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Forma de pagamento</span>
+            <div class="grid grid-cols-3 gap-gutter-sm">
+              <button type="button" class="pay-btn rounded-md py-gutter-sm bg-light-surface-container-highest dark:bg-dark-surface-container-highest border border-accent text-light-on-surface dark:text-dark-on-surface font-label text-label-sm">Pix</button>
+              <button type="button" class="pay-btn rounded-md py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">Cartão</button>
+              <button type="button" class="pay-btn rounded-md py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">Dinheiro</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-gutter-xs">
+            <span class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total do pedido</span>
+            <span id="checkout-total" class="font-headline text-headline-md text-accent tabular-nums">R$ 50,00</span>
+          </div>
+
+          <button id="confirm-order-btn" data-component-id="button-checkout-submit" data-component-type="button" data-component-variant="primary" type="button" class="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-3.5 font-label text-label-lg flex items-center justify-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+            <span data-design-text-token="label-lg">Confirmar pedido</span>
+          </button>
+        </div>
+
+        <div id="order-success-box" class="hidden rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-success p-gutter-lg text-center flex flex-col items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[36px] text-success" aria-hidden="true">task_alt</span>
+          <h3 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Pedido enviado para a cozinha!</h3>
+          <p class="font-mono text-mono-md text-accent tabular-nums">Pedido #RQ-408</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Previsão de preparo: 25 a 35 minutos.</p>
+          <button id="new-order-btn" type="button" class="mt-gutter-sm rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest px-gutter-lg py-gutter-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Voltar ao cardápio</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Monthly Developer License Modal (Vendor Access) -->
+    <div id="license-modal" class="hidden fixed inset-0 z-50 bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-lowest/80 flex items-center justify-center p-page-margin">
+      <div class="w-full max-w-[380px] rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[24px] text-accent" aria-hidden="true">vpn_key</span>
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Licença do Sistema</h2>
+          </div>
+          <button id="close-license-btn" type="button" aria-label="Fechar janela de licença" class="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <div class="rounded-md bg-light-surface-container dark:bg-dark-surface-container p-gutter-md flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Status mensal</span>
+            <span class="font-label text-label-sm text-success">Liberado</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Vencimento</span>
+            <span class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">26/12/2026</span>
+          </div>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="license-key-input" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Senha de liberação do desenvolvedor</label>
+          <input id="license-key-input" type="text" placeholder="Ex: RAQUEL-1226-DEV" class="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase">
+        </div>
+        <p id="license-feedback" class="hidden font-body text-body-sm text-success">Licença renovada por mais 30 dias.</p>
+        <button id="renew-license-btn" type="button" class="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg">
+          Validar nova senha
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script data-stitch-original-script="561ed29e43437866===../../images/burger_classic.jpg|||561ed29e43437866===../../images/burger_classic.jpg|||561ed29e43437866===../../images/burger_classic.jpg|||6a6d48574f2edafe===../../images/burger_especial.jpg|||561ed29e43437866===../../images/burger_classic.jpg|||6a6d48574f2edafe===../../images/burger_especial.jpg|||6a6d48574f2edafe===../../images/burger_especial.jpg|||6a6d48574f2edafe===../../images/burger_especial.jpg|||fa8e3c290fcba0c5===../../images/fries_cheddar.jpg|||fa8e3c290fcba0c5===../../images/fries_cheddar.jpg|||fa8e3c290fcba0c5===../../images/fries_cheddar.jpg|||fa8e3c290fcba0c5===../../images/fries_cheddar.jpg|||c512cb36bf23b557===../../images/drinks_cold.jpg|||c512cb36bf23b557===../../images/drinks_cold.jpg|||c512cb36bf23b557===../../images/drinks_cold.jpg|||c512cb36bf23b557===../../images/drinks_cold.jpg|||561ed29e43437866===../../images/burger_classic.jpg|||561ed29e43437866===../../images/burger_classic.jpg|||6a6d48574f2edafe===../../images/burger_especial.jpg|||6a6d48574f2edafe===../../images/burger_especial.jpg|||561ed29e43437866===../../images/burger_classic.jpg">
+    const MENU_ITEMS = [
+      // Hambúrgueres
+      { id: 'x-calabresa-h', category: 'hamburgueres', name: '3 X - Calabresa', price: 20, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB2lZGMe3SgKUuftjEfx4w_nyB5aiVnHDYGubJraGt4_WOETVRw9HKIu2UJAkJAiOpgzUJJWOJX7Fk5yR2OIT3hB7ocXwht5v0cmYYuAnQWKyV60AHl1hx_5haX3fdpFhBt-eRC3cQAxBUYIDVa0ygLwRCyiV8yFTpM0lMVNLXPhc0jBw4GnUTQ74kvoygFJb7HyyK3Q3HQxIBnmQ1YiNWORbql9Zdh8sYVFbq4kgGOKvEhqANlHcxf', desc: 'Pão Bola, Calabresa, queijo, presunto, alface, tomate e molho' },
+      { id: 'x-hamburguer', category: 'hamburgueres', name: '3 X - Hambúrguer', price: 20, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB2lZGMe3SgKUuftjEfx4w_nyB5aiVnHDYGubJraGt4_WOETVRw9HKIu2UJAkJAiOpgzUJJWOJX7Fk5yR2OIT3hB7ocXwht5v0cmYYuAnQWKyV60AHl1hx_5haX3fdpFhBt-eRC3cQAxBUYIDVa0ygLwRCyiV8yFTpM0lMVNLXPhc0jBw4GnUTQ74kvoygFJb7HyyK3Q3HQxIBnmQ1YiNWORbql9Zdh8sYVFbq4kgGOKvEhqANlHcxf', desc: 'Pão Bola, hambúrguer, queijo, presunto, alface, tomate e molho' },
+      { id: 'minuano', category: 'hamburgueres', name: '3 Minuano', price: 25, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB2lZGMe3SgKUuftjEfx4w_nyB5aiVnHDYGubJraGt4_WOETVRw9HKIu2UJAkJAiOpgzUJJWOJX7Fk5yR2OIT3hB7ocXwht5v0cmYYuAnQWKyV60AHl1hx_5haX3fdpFhBt-eRC3cQAxBUYIDVa0ygLwRCyiV8yFTpM0lMVNLXPhc0jBw4GnUTQ74kvoygFJb7HyyK3Q3HQxIBnmQ1YiNWORbql9Zdh8sYVFbq4kgGOKvEhqANlHcxf', desc: 'Pão Bola, hambúrguer, ovo, queijo, presunto, alface, tomate e molho' },
+      { id: 'minuano-esp', category: 'hamburgueres', name: '3 Minuano Especial', price: 30, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBKI4DTqJG0crzjRz6LB8VPHVvs_MOsoKSamA3Qa_YRx2PDPRfTJsqUqamqPd6IOT32V4Xtji7v05FOtuI20MNmzBOw5taGZhnXR31iZV_IzdyOz2d3GC31vlw-3xyT9IjEpztlq7kyU94KvJ00maYxKIi6ge3bMAIOecwNuBaZqlC0BHeG0rjA9fQ-acns1Nc1eebgYNE2RIasCJgkB225COxL2gLapIVZhDPO1auCD_cjn2M2avcU', desc: 'Pão Bola, Hambúrguer, ovo, salsicha, queijo, presunto, alface, tomate e molho' },
+      { id: 'x-bacon', category: 'hamburgueres', name: '3 X - Bacon', price: 30, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB2lZGMe3SgKUuftjEfx4w_nyB5aiVnHDYGubJraGt4_WOETVRw9HKIu2UJAkJAiOpgzUJJWOJX7Fk5yR2OIT3hB7ocXwht5v0cmYYuAnQWKyV60AHl1hx_5haX3fdpFhBt-eRC3cQAxBUYIDVa0ygLwRCyiV8yFTpM0lMVNLXPhc0jBw4GnUTQ74kvoygFJb7HyyK3Q3HQxIBnmQ1YiNWORbql9Zdh8sYVFbq4kgGOKvEhqANlHcxf', desc: 'Pão Bola, bacon, ovo, hambúrguer, queijo, presunto, alface, tomate e molho' },
+      { id: 'especial-casa', category: 'hamburgueres', name: '2 Especial da Casa', price: 30, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBKI4DTqJG0crzjRz6LB8VPHVvs_MOsoKSamA3Qa_YRx2PDPRfTJsqUqamqPd6IOT32V4Xtji7v05FOtuI20MNmzBOw5taGZhnXR31iZV_IzdyOz2d3GC31vlw-3xyT9IjEpztlq7kyU94KvJ00maYxKIi6ge3bMAIOecwNuBaZqlC0BHeG0rjA9fQ-acns1Nc1eebgYNE2RIasCJgkB225COxL2gLapIVZhDPO1auCD_cjn2M2avcU', desc: 'Pão Bola, Carne de Sol, ovo, bacon, calabresa, hambúrguer, queijo, presunto, alface e molho' },
+      { id: 'carne-sol', category: 'hamburgueres', name: '1 Carne de Sol', price: 20, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBKI4DTqJG0crzjRz6LB8VPHVvs_MOsoKSamA3Qa_YRx2PDPRfTJsqUqamqPd6IOT32V4Xtji7v05FOtuI20MNmzBOw5taGZhnXR31iZV_IzdyOz2d3GC31vlw-3xyT9IjEpztlq7kyU94KvJ00maYxKIi6ge3bMAIOecwNuBaZqlC0BHeG0rjA9fQ-acns1Nc1eebgYNE2RIasCJgkB225COxL2gLapIVZhDPO1auCD_cjn2M2avcU', desc: 'Pão bola, carne de sol, bacon, ovo, cheddar, queijo, presunto, alface, tomate e molho' },
+      { id: 'mistao', category: 'hamburgueres', name: '1 Mistão', price: 25, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBKI4DTqJG0crzjRz6LB8VPHVvs_MOsoKSamA3Qa_YRx2PDPRfTJsqUqamqPd6IOT32V4Xtji7v05FOtuI20MNmzBOw5taGZhnXR31iZV_IzdyOz2d3GC31vlw-3xyT9IjEpztlq7kyU94KvJ00maYxKIi6ge3bMAIOecwNuBaZqlC0BHeG0rjA9fQ-acns1Nc1eebgYNE2RIasCJgkB225COxL2gLapIVZhDPO1auCD_cjn2M2avcU', desc: 'Pão Bola, hambúrguer, ovo, bacon, calabresa, carne de sol, salsicha, frango, queijo, presunto, alface, tomate e molho' },
+      // Batatinhas
+      { id: 'batata-simples', category: 'batatinhas', name: 'Batatinha Simples', price: 8, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB_w8sxNLfYzPxpEZVW2bnACHE2JA7fOaxsZG-IT0CnvRLsnpEE3R-JVeOOdlvhZUX-ILW_qjmhC3logyQ1wij77pw6IOiAvGxbDAHLQ1stKRZAgyJwslkzB_CrF5Fc8RXZxYwLjw5g0lngSAXWGnNbANMroRI_7erk3YcvlDOjDVthVVikVnO9_mKcD8egQWnf3eudIxIKC5Z0TZ3K_EjzdItIC1SXS-0yUWwDPX0I2suIVn-YYA', desc: 'Porção individual crocante na hora com sal e orégano' },
+      { id: 'batata-calabresa', category: 'batatinhas', name: 'Batatinha com Calabresa', price: 12, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB_w8sxNLfYzPxpEZVW2bnACHE2JA7fOaxsZG-IT0CnvRLsnpEE3R-JVeOOdlvhZUX-ILW_qjmhC3logyQ1wij77pw6IOiAvGxbDAHLQ1stKRZAgyJwslkzB_CrF5Fc8RXZxYwLjw5g0lngSAXWGnNbANMroRI_7erk3YcvlDOjDVthVVikVnO9_mKcD8egQWnf3eudIxIKC5Z0TZ3K_EjzdItIC1SXS-0yUWwDPX0I2suIVn-YYA', desc: 'Batata frita crocante acompanhada de calabresa acebolada' },
+      { id: 'batata-bacon-cheddar', category: 'batatinhas', name: 'Batatinha com Bacon e Cheddar', price: 15, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB_w8sxNLfYzPxpEZVW2bnACHE2JA7fOaxsZG-IT0CnvRLsnpEE3R-JVeOOdlvhZUX-ILW_qjmhC3logyQ1wij77pw6IOiAvGxbDAHLQ1stKRZAgyJwslkzB_CrF5Fc8RXZxYwLjw5g0lngSAXWGnNbANMroRI_7erk3YcvlDOjDVthVVikVnO9_mKcD8egQWnf3eudIxIKC5Z0TZ3K_EjzdItIC1SXS-0yUWwDPX0I2suIVn-YYA', desc: 'Batata frita coberta com cheddar cremoso e cubos de bacon' },
+      { id: 'batata-codorna', category: 'batatinhas', name: 'Batatinha com Ovo de Codorna, Bacon e Cheddar', price: 18, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB_w8sxNLfYzPxpEZVW2bnACHE2JA7fOaxsZG-IT0CnvRLsnpEE3R-JVeOOdlvhZUX-ILW_qjmhC3logyQ1wij77pw6IOiAvGxbDAHLQ1stKRZAgyJwslkzB_CrF5Fc8RXZxYwLjw5g0lngSAXWGnNbANMroRI_7erk3YcvlDOjDVthVVikVnO9_mKcD8egQWnf3eudIxIKC5Z0TZ3K_EjzdItIC1SXS-0yUWwDPX0I2suIVn-YYA', desc: 'Porção completa com ovos de codorna, bacon crocante e cheddar' },
+      // Bebidas
+      { id: 'coca-1l', category: 'bebidas', name: 'Coca-Cola 1L', price: 12, img: 'https://lh3.googleusercontent.com/aida/ALJJyrD-yPbs9qhlT0zGtIFvWguJKjP-wANMxALeSp8g0Kw7jsQt9tyeCcl0Y0g-eNOe-ubnmmUSyT9G4QGpHHQVRCdfyDglSNicP5T--vRIOoQgEnuu9Xy2rlUyLlzgOvOVHi9DCWwIw_CN0nIIZBCoWuxDEheTV85r_WLH3BeyWd_SXaDbxciUdL0yzFL5lSB7N4LOLetHZd_YAcRjM0H8Ow8PUUW-3qUmyWANaGAbgjWkkBIFz0g', desc: 'Garrafa 1 litro bem gelada para compartilhar' },
+      { id: 'guarana-1l', category: 'bebidas', name: 'Guaraná 1L', price: 9, img: 'https://lh3.googleusercontent.com/aida/ALJJyrD-yPbs9qhlT0zGtIFvWguJKjP-wANMxALeSp8g0Kw7jsQt9tyeCcl0Y0g-eNOe-ubnmmUSyT9G4QGpHHQVRCdfyDglSNicP5T--vRIOoQgEnuu9Xy2rlUyLlzgOvOVHi9DCWwIw_CN0nIIZBCoWuxDEheTV85r_WLH3BeyWd_SXaDbxciUdL0yzFL5lSB7N4LOLetHZd_YAcRjM0H8Ow8PUUW-3qUmyWANaGAbgjWkkBIFz0g', desc: 'Guaraná Antarctica 1 litro gelado' },
+      { id: 'refri-lata', category: 'bebidas', name: 'Refrigerante Lata', price: 6, img: 'https://lh3.googleusercontent.com/aida/ALJJyrD-yPbs9qhlT0zGtIFvWguJKjP-wANMxALeSp8g0Kw7jsQt9tyeCcl0Y0g-eNOe-ubnmmUSyT9G4QGpHHQVRCdfyDglSNicP5T--vRIOoQgEnuu9Xy2rlUyLlzgOvOVHi9DCWwIw_CN0nIIZBCoWuxDEheTV85r_WLH3BeyWd_SXaDbxciUdL0yzFL5lSB7N4LOLetHZd_YAcRjM0H8Ow8PUUW-3qUmyWANaGAbgjWkkBIFz0g', desc: 'Coca-Cola, Guaraná ou Fanta Laranja (350ml)' },
+      { id: 'suco-polpa', category: 'bebidas', name: 'Suco da Polpa (300 ml)', price: 6, img: 'https://lh3.googleusercontent.com/aida/ALJJyrD-yPbs9qhlT0zGtIFvWguJKjP-wANMxALeSp8g0Kw7jsQt9tyeCcl0Y0g-eNOe-ubnmmUSyT9G4QGpHHQVRCdfyDglSNicP5T--vRIOoQgEnuu9Xy2rlUyLlzgOvOVHi9DCWwIw_CN0nIIZBCoWuxDEheTV85r_WLH3BeyWd_SXaDbxciUdL0yzFL5lSB7N4LOLetHZd_YAcRjM0H8Ow8PUUW-3qUmyWANaGAbgjWkkBIFz0g', desc: 'Maracujá, acerola, goiaba ou cajá preparado na hora' },
+      // Sanduíches
+      { id: 'sand-calabresa', category: 'sanduiches', name: 'X-Calabresa', price: 18, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB2lZGMe3SgKUuftjEfx4w_nyB5aiVnHDYGubJraGt4_WOETVRw9HKIu2UJAkJAiOpgzUJJWOJX7Fk5yR2OIT3hB7ocXwht5v0cmYYuAnQWKyV60AHl1hx_5haX3fdpFhBt-eRC3cQAxBUYIDVa0ygLwRCyiV8yFTpM0lMVNLXPhc0jBw4GnUTQ74kvoygFJb7HyyK3Q3HQxIBnmQ1YiNWORbql9Zdh8sYVFbq4kgGOKvEhqANlHcxf', desc: 'Pão bola, calabresa, bacon, queijo, presunto, hambúrguer e salada' },
+      { id: 'sand-frango', category: 'sanduiches', name: 'X-Frango', price: 21, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB2lZGMe3SgKUuftjEfx4w_nyB5aiVnHDYGubJraGt4_WOETVRw9HKIu2UJAkJAiOpgzUJJWOJX7Fk5yR2OIT3hB7ocXwht5v0cmYYuAnQWKyV60AHl1hx_5haX3fdpFhBt-eRC3cQAxBUYIDVa0ygLwRCyiV8yFTpM0lMVNLXPhc0jBw4GnUTQ74kvoygFJb7HyyK3Q3HQxIBnmQ1YiNWORbql9Zdh8sYVFbq4kgGOKvEhqANlHcxf', desc: 'Pão bola, frango, calabresa, cheddar e bacon, queijo, presunto e salada' },
+      { id: 'sand-frango-esp', category: 'sanduiches', name: 'Frango Especial', price: 25, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBKI4DTqJG0crzjRz6LB8VPHVvs_MOsoKSamA3Qa_YRx2PDPRfTJsqUqamqPd6IOT32V4Xtji7v05FOtuI20MNmzBOw5taGZhnXR31iZV_IzdyOz2d3GC31vlw-3xyT9IjEpztlq7kyU94KvJ00maYxKIi6ge3bMAIOecwNuBaZqlC0BHeG0rjA9fQ-acns1Nc1eebgYNE2RIasCJgkB225COxL2gLapIVZhDPO1auCD_cjn2M2avcU', desc: 'Pão bola, frango, ovo, bacon, hambúrguer, calabresa, salsicha, queijo, presunto e salada' },
+      { id: 'sand-xtudo', category: 'sanduiches', name: 'X-Tudo', price: 26, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBKI4DTqJG0crzjRz6LB8VPHVvs_MOsoKSamA3Qa_YRx2PDPRfTJsqUqamqPd6IOT32V4Xtji7v05FOtuI20MNmzBOw5taGZhnXR31iZV_IzdyOz2d3GC31vlw-3xyT9IjEpztlq7kyU94KvJ00maYxKIi6ge3bMAIOecwNuBaZqlC0BHeG0rjA9fQ-acns1Nc1eebgYNE2RIasCJgkB225COxL2gLapIVZhDPO1auCD_cjn2M2avcU', desc: 'Pão bola, alcatra, frango, hambúrguer, calabresa, bacon, salsicha, ovo, queijo, presunto, molho e salada' },
+      { id: 'sand-especial', category: 'sanduiches', name: 'Especial', price: 20, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB2lZGMe3SgKUuftjEfx4w_nyB5aiVnHDYGubJraGt4_WOETVRw9HKIu2UJAkJAiOpgzUJJWOJX7Fk5yR2OIT3hB7ocXwht5v0cmYYuAnQWKyV60AHl1hx_5haX3fdpFhBt-eRC3cQAxBUYIDVa0ygLwRCyiV8yFTpM0lMVNLXPhc0jBw4GnUTQ74kvoygFJb7HyyK3Q3HQxIBnmQ1YiNWORbql9Zdh8sYVFbq4kgGOKvEhqANlHcxf', desc: 'Pão bola, alcatra, bacon, ovo, queijo, presunto, salada e molho' }
+    ];
+
+    const cart = { 'especial-casa': 1, 'x-calabresa-h': 1 };
+    let activeTab = 'hamburgueres';
+    let searchQuery = '';
+
+    const formatBRL = (val) => `R$ ${val.toFixed(2).replace('.', ',')}`;
+
+    function renderMenu() {
+      const categories = ['hamburgueres', 'batatinhas', 'bebidas', 'sanduiches'];
+      let totalMatches = 0;
+
+      categories.forEach((cat) => {
+        const container = document.getElementById(`list-${cat}`);
+        const items = MENU_ITEMS.filter((item) => {
+          const matchesCat = searchQuery ? true : item.category === cat;
+          const matchesSearch = !searchQuery ||
+            item.name.toLowerCase().includes(searchQuery) ||
+            item.desc.toLowerCase().includes(searchQuery);
+          return item.category === cat && matchesCat && matchesSearch;
+        });
+
+        totalMatches += items.length;
+        container.innerHTML = items.map((item) => {
+          const qty = cart[item.id] || 0;
+          return `
+            <article
+              data-component-id="card-action"
+              data-component-type="card"
+              data-component-variant="action"
+              class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center gap-gutter-md"
+            >
+              <img src="${item.img}" alt="${item.name}" class="w-20 h-20 rounded-sm object-cover shrink-0 bg-light-surface-container-high dark:bg-dark-surface-container-high">
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface leading-snug">${item.name}</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">${item.desc}</p>
+                <div class="flex items-center justify-between pt-gutter-xs">
+                  <span data-design-text-token="title-lg" class="font-headline text-title-lg text-accent tabular-nums">${formatBRL(item.price)}</span>
+                  ${qty === 0 ? `
+                    <button
+                      type="button"
+                      onclick="updateQty('${item.id}', 1)"
+                      data-component-id="button-icon"
+                      data-component-type="button"
+                      data-component-variant="icon"
+                      aria-label="Adicionar ${item.name}"
+                      class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container transition-transform duration-state-change active:scale-95"
+                    >
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                    </button>
+                  ` : `
+                    <div class="inline-flex items-center gap-gutter-sm rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest border border-light-outline-variant dark:border-dark-outline-variant px-gutter-xs py-0.5">
+                      <button type="button" onclick="updateQty('${item.id}', -1)" aria-label="Remover um ${item.name}" class="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface dark:text-dark-on-surface">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">remove</span>
+                      </button>
+                      <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">${qty}</span>
+                      <button type="button" onclick="updateQty('${item.id}', 1)" aria-label="Adicionar mais um ${item.name}" class="w-6 h-6 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+                      </button>
+                    </div>
+                  `}
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        const panel = document.getElementById(`panel-${cat}`);
+        if (searchQuery) {
+          panel.classList.toggle('hidden', items.length === 0);
+        } else {
+          panel.classList.toggle('hidden', cat !== activeTab);
+        }
+      });
+
+      document.getElementById('search-empty').classList.toggle('hidden', totalMatches > 0);
+      updateCartBar();
+    }
+
+    function updateQty(id, delta) {
+      cart[id] = (cart[id] || 0) + delta;
+      if (cart[id] <= 0) delete cart[id];
+      renderMenu();
+      renderCheckoutItems();
+    }
+
+    function updateCartBar() {
+      let count = 0;
+      let total = 0;
+      Object.entries(cart).forEach(([id, qty]) => {
+        const item = MENU_ITEMS.find((m) => m.id === id);
+        if (item) {
+          count += qty;
+          total += item.price * qty;
+        }
+      });
+      const bar = document.getElementById('cart-bar');
+      bar.classList.toggle('hidden', count === 0);
+      document.querySelector('#cart-count-badge span').textContent = count;
+      document.getElementById('cart-total-label').textContent = formatBRL(total);
+      document.getElementById('checkout-total').textContent = formatBRL(total);
+    }
+
+    function renderCheckoutItems() {
+      const container = document.getElementById('checkout-items-list');
+      const entries = Object.entries(cart);
+      if (entries.length === 0) {
+        container.innerHTML = '<p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Sua sacola está vazia.</p>';
+        return;
+      }
+      container.innerHTML = entries.map(([id, qty]) => {
+        const item = MENU_ITEMS.find((m) => m.id === id);
+        if (!item) return '';
+        return `
+          <div class="flex items-center justify-between gap-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container p-gutter-md">
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">${qty}x ${item.name}</p>
+              <p class="font-body text-body-sm text-accent tabular-nums">${formatBRL(item.price * qty)}</p>
+            </div>
+            <div class="inline-flex items-center gap-gutter-xs">
+              <button type="button" onclick="updateQty('${item.id}', -1)" class="w-7 h-7 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high flex items-center justify-center">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">remove</span>
+              </button>
+              <button type="button" onclick="updateQty('${item.id}', 1)" class="w-7 h-7 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tabTarget;
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          const isSelected = b === btn;
+          b.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+          b.tabIndex = isSelected ? 0 : -1;
+          b.className = isSelected
+            ? 'tab-btn shrink-0 inline-flex items-center gap-gutter-xs rounded-full px-gutter-lg py-gutter-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label transition-colors duration-state-change ease-state-change'
+            : 'tab-btn shrink-0 inline-flex items-center gap-gutter-xs rounded-full px-gutter-lg py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label transition-colors duration-state-change ease-state-change';
+        });
+        renderMenu();
+      });
+    });
+
+    document.getElementById('menu-search').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderMenu();
+    });
+
+    document.querySelector('[data-add-id="especial-casa"]').addEventListener('click', () => {
+      updateQty('especial-casa', 1);
+    });
+
+    document.getElementById('open-cart-btn').addEventListener('click', () => {
+      renderCheckoutItems();
+      document.getElementById('checkout-form-section').classList.remove('hidden');
+      document.getElementById('order-success-box').classList.add('hidden');
+      document.getElementById('checkout-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('close-cart-btn').addEventListener('click', () => {
+      document.getElementById('checkout-modal').classList.add('hidden');
+    });
+
+    document.getElementById('mode-delivery').addEventListener('click', () => {
+      document.getElementById('address-wrap').classList.remove('hidden');
+    });
+    document.getElementById('mode-pickup').addEventListener('click', () => {
+      document.getElementById('address-wrap').classList.add('hidden');
+    });
+
+    document.getElementById('confirm-order-btn').addEventListener('click', () => {
+      document.getElementById('checkout-form-section').classList.add('hidden');
+      document.getElementById('order-success-box').classList.remove('hidden');
+    });
+
+    document.getElementById('new-order-btn').addEventListener('click', () => {
+      document.getElementById('checkout-modal').classList.add('hidden');
+    });
+
+    document.getElementById('open-license-btn').addEventListener('click', () => {
+      document.getElementById('license-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('close-license-btn').addEventListener('click', () => {
+      document.getElementById('license-modal').classList.add('hidden');
+    });
+
+    document.getElementById('renew-license-btn').addEventListener('click', () => {
+      const val = document.getElementById('license-key-input').value.trim();
+      const fb = document.getElementById('license-feedback');
+      fb.classList.remove('hidden');
+      fb.textContent = val ? `Senha ${val.toUpperCase()} validada! Licença estendida por 30 dias.` : 'Licença renovada por mais 30 dias.';
+    });
+
+    renderMenu();
+  </script>
+
+
+</body></html>
