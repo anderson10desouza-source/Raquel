@@ -8,8 +8,9 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
-export const ADMIN_EMAIL = 'anderson10desouza@gmail.com';
-export type UserRole = 'administrador' | 'vendedor' | 'cliente';
+import { ADMIN_EMAIL, type UserRole } from './data/menuData';
+
+export { ADMIN_EMAIL, type UserRole };
 
 export enum OperationType {
   CREATE = 'create',

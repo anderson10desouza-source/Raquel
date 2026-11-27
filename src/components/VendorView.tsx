@@ -5,11 +5,9 @@ import {
   formatBRL,
   formatDateTimeBR,
   isValidDateTimeBR,
-  isValidVendorLogin,
   type LicenseState,
   type Order,
   type StaffRoleEntry,
-  type VendorLoginEntry,
 } from '../data/menuData';
 import { ADMIN_EMAIL, type UserRole } from '../firebase';
 
@@ -47,7 +45,7 @@ interface VendorViewProps {
   license: LicenseState;
   onToggleLockSim: () => Promise<void>;
   onSaveAdminLicense: (newKey: string, newExpiry: string) => Promise<void>;
-  onUnlockWithKey: (enteredKey: string) => Promise<boolean>;
+  onUnlockWithKey: (enteredKey: string) => Promise<{ ok: boolean; error?: string }>;
   ordersToday: number;
   revenueToday: number;
   orders: Order[];
@@ -55,13 +53,8 @@ interface VendorViewProps {
   pausedIds: string[];
   onToggleItemAvailability: (itemId: string) => Promise<void>;
   staffRoles: StaffRoleEntry[];
-  vendorLogins: VendorLoginEntry[];
-  onCreateVendorAccess: (payload: {
-    name: string;
-    login: string;
-    password: string;
-  }) => Promise<void>;
-  onRemoveVendorLogin: (login: string) => Promise<void>;
+  adminVendorPasswordSet: boolean;
+  onUpdateVendorPassword: (password: string) => Promise<void>;
   onAddGoogleStaffAccess: (payload: {
     name: string;
     email: string;
@@ -70,6 +63,8 @@ interface VendorViewProps {
   onRemoveStaffRole: (email: string) => Promise<void>;
   soundEnabled?: boolean;
   onToggleSound?: () => void;
+  onResetMetrics: () => Promise<void>;
+  supabaseNeedsSchema?: boolean;
   compactWidth?: boolean;
 }
 
@@ -91,13 +86,14 @@ export function VendorView({
   pausedIds,
   onToggleItemAvailability,
   staffRoles,
-  vendorLogins,
-  onCreateVendorAccess,
-  onRemoveVendorLogin,
+  adminVendorPasswordSet,
+  onUpdateVendorPassword,
   onAddGoogleStaffAccess,
   onRemoveStaffRole,
   soundEnabled = true,
   onToggleSound,
+  onResetMetrics,
+  supabaseNeedsSchema = false,
   compactWidth = false,
 }: VendorViewProps) {
   const isAdmin = userRole === 'administrador';
@@ -110,7 +106,7 @@ export function VendorView({
     text: string;
   } | null>(null);
 
-  const [adminKeyInput, setAdminKeyInput] = useState(license.currentKey);
+  const [adminKeyInput, setAdminKeyInput] = useState('');
   const [adminDateInput, setAdminDateInput] = useState(
     license.expiryDate.split(' ')[0] || '10/12/2026',
   );
@@ -124,7 +120,7 @@ export function VendorView({
   } | null>(null);
 
   useEffect(() => {
-    setAdminKeyInput(license.currentKey);
+    setAdminKeyInput('');
   }, [license.currentKey]);
 
   useEffect(() => {
@@ -150,7 +146,6 @@ export function VendorView({
 
   const [staffCreateMode, setStaffCreateMode] = useState<'vendedor' | 'administrador'>('vendedor');
   const [staffNameInput, setStaffNameInput] = useState('');
-  const [staffLoginInput, setStaffLoginInput] = useState('');
   const [staffPasswordInput, setStaffPasswordInput] = useState('');
   const [showStaffPass, setShowStaffPass] = useState(false);
   const [staffEmailInput, setStaffEmailInput] = useState('');
@@ -166,6 +161,24 @@ export function VendorView({
       : 'unsupported',
   );
   const [copiedPhoneOrderId, setCopiedPhoneOrderId] = useState<string | null>(null);
+  const [confirmingResetMetrics, setConfirmingResetMetrics] = useState(false);
+  const [resettingMetrics, setResettingMetrics] = useState(false);
+  const [resetMetricsError, setResetMetricsError] = useState('');
+
+  const handleConfirmResetMetrics = async () => {
+    setResetMetricsError('');
+    setResettingMetrics(true);
+    try {
+      await onResetMetrics();
+      setConfirmingResetMetrics(false);
+    } catch (error) {
+      setResetMetricsError(
+        error instanceof Error ? error.message : 'Não foi possível zerar os dados.',
+      );
+    } finally {
+      setResettingMetrics(false);
+    }
+  };
 
   const handleCopyCustomerPhone = async (orderId: string, phone: string) => {
     try {
@@ -228,8 +241,8 @@ export function VendorView({
       });
       return;
     }
-    const ok = await onUnlockWithKey(passwordInput);
-    if (ok) {
+    const result = await onUnlockWithKey(passwordInput);
+    if (result.ok) {
       setVendorStatusMsg({
         type: 'success',
         text: `Licença liberada com sucesso até ${license.expiryDate}.`,
@@ -238,7 +251,9 @@ export function VendorView({
     } else {
       setVendorStatusMsg({
         type: 'error',
-        text: 'Senha incorreta. Solicite a senha de liberação ao administrador.',
+        text:
+          result.error ||
+          'Senha incorreta. Solicite a senha de liberação ao administrador.',
       });
     }
   };
@@ -260,34 +275,27 @@ export function VendorView({
       });
       return;
     }
-    await onSaveAdminLicense(cleanKey, combinedExpiry);
-    setAdminKeyInput(cleanKey);
-    setAdminLicenseMsg({
-      type: 'success',
-      text: `Senha ${cleanKey} e vencimento ${combinedExpiry} salvos e liberados.`,
-    });
+    try {
+      await onSaveAdminLicense(cleanKey, combinedExpiry);
+      setAdminKeyInput(cleanKey);
+      setAdminLicenseMsg({
+        type: 'success',
+        text: `Senha ${cleanKey} e vencimento ${combinedExpiry} salvos e liberados.`,
+      });
+    } catch (error) {
+      setAdminLicenseMsg({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Não foi possível salvar a licença.',
+      });
+    }
   };
 
-  const handleCreateVendor = async () => {
-    const name = staffNameInput.trim();
-    const login = staffLoginInput.trim().toLowerCase();
+  const handleUpdateVendorPasswordClick = async () => {
     const password = staffPasswordInput;
-
-    if (!name) {
-      setStaffFeedback({ type: 'error', text: 'Informe o nome do vendedor.' });
-      return;
-    }
-    if (!isValidVendorLogin(login)) {
+    if (password.length < 4) {
       setStaffFeedback({
         type: 'error',
-        text: 'O login deve ter ao menos 3 caracteres (letras, números, hífen ou _).',
-      });
-      return;
-    }
-    if (password.length < 3) {
-      setStaffFeedback({
-        type: 'error',
-        text: 'A senha do vendedor deve ter pelo menos 3 caracteres.',
+        text: 'A senha do Painel do Vendedor deve ter pelo menos 4 caracteres.',
       });
       return;
     }
@@ -295,18 +303,19 @@ export function VendorView({
     setStaffFeedback(null);
     setSavingStaff(true);
     try {
-      await onCreateVendorAccess({ name, login, password });
-      setStaffNameInput('');
-      setStaffLoginInput('');
+      await onUpdateVendorPassword(password);
       setStaffPasswordInput('');
       setStaffFeedback({
         type: 'success',
-        text: `Acesso salvo! O vendedor já pode entrar com login "${login}" e a senha definida.`,
+        text: 'Senha do Painel do Vendedor atualizada com sucesso!',
       });
-    } catch {
+    } catch (error) {
       setStaffFeedback({
         type: 'error',
-        text: 'Não foi possível salvar o acesso do vendedor. Tente novamente.',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível atualizar a senha do painel.',
       });
     } finally {
       setSavingStaff(false);
@@ -396,6 +405,19 @@ export function VendorView({
           compactWidth ? '' : 'lg:grid lg:grid-cols-12 lg:items-start lg:gap-gutter-xl'
         }`}
       >
+        {supabaseNeedsSchema && isAdmin && (
+          <div
+            role="status"
+            className="lg:col-span-12 rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-md flex items-start gap-gutter-sm text-light-on-surface dark:text-dark-on-surface"
+          >
+            <span className="material-symbols-outlined text-[20px] text-accent shrink-0 mt-0.5" aria-hidden="true">
+              database
+            </span>
+            <p className="font-body text-body-sm">
+              Supabase conectado. Execute o script <span className="font-mono">supabase/schema.sql</span> no SQL Editor do Supabase para salvar pedidos e configurações permanentemente no banco.
+            </p>
+          </div>
+        )}
         {/* Left Column on Desktop: License Card + Today Metrics */}
         <div
           className={`flex flex-col gap-gutter-xl ${
@@ -462,7 +484,7 @@ export function VendorView({
                       Chave atual
                     </span>
                     <span className="font-mono text-mono-md text-accent tabular-nums break-all">
-                      {license.currentKey}
+                      {license.currentKey ? 'Definida' : 'Não definida'}
                     </span>
                   </div>
                 ) : (
@@ -504,7 +526,7 @@ export function VendorView({
                         setAdminKeyInput(e.target.value);
                         if (adminLicenseMsg) setAdminLicenseMsg(null);
                       }}
-                      placeholder="Ex: RAQUEL-3030"
+                      placeholder="Defina a senha de liberação"
                       className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                     />
                   </div>
@@ -632,34 +654,87 @@ export function VendorView({
           </section>
 
           {/* Today Metrics */}
-          <section aria-label="Resumo de hoje" className="grid grid-cols-2 gap-gutter-md items-stretch">
-            <article className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
-              <div className="flex items-center justify-between">
-                <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Pedidos hoje
+          <section aria-label="Resumo de hoje" className="flex flex-col gap-gutter-sm">
+            <div className="grid grid-cols-2 gap-gutter-md items-stretch">
+              <article className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+                <div className="flex items-center justify-between">
+                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Pedidos hoje
+                  </span>
+                  <span className="material-symbols-outlined text-[18px] text-accent" aria-hidden="true">
+                    receipt_long
+                  </span>
+                </div>
+                <span className="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  {ordersToday}
                 </span>
-                <span className="material-symbols-outlined text-[18px] text-accent" aria-hidden="true">
-                  receipt_long
-                </span>
-              </div>
-              <span className="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                {ordersToday}
-              </span>
-            </article>
+              </article>
 
-            <article className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
-              <div className="flex items-center justify-between">
-                <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Faturamento
+              <article className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+                <div className="flex items-center justify-between">
+                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Faturamento
+                  </span>
+                  <span className="material-symbols-outlined text-[18px] text-success" aria-hidden="true">
+                    payments
+                  </span>
+                </div>
+                <span className="font-headline text-headline-lg-mobile text-accent tabular-nums">
+                  {formatBRL(revenueToday)}
                 </span>
-                <span className="material-symbols-outlined text-[18px] text-success" aria-hidden="true">
-                  payments
-                </span>
+              </article>
+            </div>
+
+            {!confirmingResetMetrics ? (
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  disabled={ordersToday === 0 && revenueToday === 0 && orders.length === 0}
+                  onClick={() => {
+                    setResetMetricsError('');
+                    setConfirmingResetMetrics(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                    restart_alt
+                  </span>
+                  <span>Zerar pedidos e faturamento</span>
+                </button>
               </div>
-              <span className="font-headline text-headline-lg-mobile text-accent tabular-nums">
-                {formatBRL(revenueToday)}
-              </span>
-            </article>
+            ) : (
+              <div className="rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-2">
+                <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                  Isso zera o número de pedidos, o faturamento e limpa os pedidos atuais. Deseja continuar?
+                </p>
+                {resetMetricsError && (
+                  <p className="font-body text-body-sm text-light-error dark:text-dark-error">
+                    {resetMetricsError}
+                  </p>
+                )}
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={resettingMetrics}
+                    onClick={() => {
+                      setConfirmingResetMetrics(false);
+                      setResetMetricsError('');
+                    }}
+                    className="rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-1.5 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer disabled:opacity-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resettingMetrics}
+                    onClick={() => void handleConfirmResetMetrics()}
+                    className="rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-3.5 py-1.5 font-label text-label-sm cursor-pointer hover:opacity-90 disabled:opacity-50"
+                  >
+                    {resettingMetrics ? 'Zerando...' : 'Confirmar zerar'}
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         </div>
 
@@ -1162,7 +1237,7 @@ export function VendorView({
                     Área de Acesso • Somente Administrador
                   </h3>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Cadastre ou atualize o login e a senha do vendedor (sem precisar de e-mail), ou autorize contas Google da equipe.
+                    Defina ou altere a senha exclusiva do Painel do Vendedor, ou autorize contas Google da equipe.
                   </p>
                 </div>
 
@@ -1179,7 +1254,7 @@ export function VendorView({
                         : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                     }`}
                   >
-                    Vendedor (Login e Senha)
+                    Painel do Vendedor (Senha)
                   </button>
                   <button
                     type="button"
@@ -1199,49 +1274,20 @@ export function VendorView({
 
                 {staffCreateMode === 'vendedor' ? (
                   <div className="flex flex-col gap-gutter-sm">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-                      <div className="flex flex-col gap-gutter-xs">
-                        <label
-                          htmlFor="staff-vendor-name"
-                          className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                        >
-                          Nome do vendedor
-                        </label>
-                        <input
-                          id="staff-vendor-name"
-                          type="text"
-                          maxLength={80}
-                          value={staffNameInput}
-                          onChange={(e) => setStaffNameInput(e.target.value)}
-                          placeholder="Ex: Raquel"
-                          className="w-full rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-gutter-xs">
-                        <label
-                          htmlFor="staff-vendor-login"
-                          className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                        >
-                          Login de acesso
-                        </label>
-                        <input
-                          id="staff-vendor-login"
-                          type="text"
-                          maxLength={60}
-                          value={staffLoginInput}
-                          onChange={(e) => setStaffLoginInput(e.target.value)}
-                          placeholder="Ex: Raquel"
-                          className="w-full rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
-                        />
-                      </div>
-                    </div>
+                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {adminVendorPasswordSet
+                        ? 'Senha criada pelo administrador ativa. Somente a senha definida aqui permite entrar no Painel do Vendedor.'
+                        : 'Crie aqui a senha exclusiva para entrar no Painel do Vendedor. Somente a senha que você definir será aceita.'}
+                    </p>
 
                     <div className="flex flex-col gap-gutter-xs">
                       <label
                         htmlFor="staff-vendor-password"
                         className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                       >
-                        Senha do vendedor (mínimo 3 caracteres)
+                        {adminVendorPasswordSet
+                          ? 'Nova senha do Painel do Vendedor (mínimo 4 caracteres)'
+                          : 'Criar senha do Painel do Vendedor (mínimo 4 caracteres)'}
                       </label>
                       <div className="flex items-center gap-gutter-sm">
                         <div className="relative flex-1 min-w-0">
@@ -1251,7 +1297,7 @@ export function VendorView({
                             maxLength={64}
                             value={staffPasswordInput}
                             onChange={(e) => setStaffPasswordInput(e.target.value)}
-                            placeholder="Ex: 123"
+                            placeholder="Digite a senha do vendedor"
                             className="w-full rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
                           />
                           <button
@@ -1268,10 +1314,10 @@ export function VendorView({
                         <button
                           type="button"
                           disabled={savingStaff}
-                          onClick={() => void handleCreateVendor()}
+                          onClick={() => void handleUpdateVendorPasswordClick()}
                           className="shrink-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label text-label-lg cursor-pointer disabled:opacity-50"
                         >
-                          {savingStaff ? 'Salvando...' : 'Salvar acesso'}
+                          {savingStaff ? 'Salvando...' : 'Salvar senha'}
                         </button>
                       </div>
                     </div>
@@ -1366,30 +1412,6 @@ export function VendorView({
                     Administrador
                   </span>
                 </div>
-
-                {vendorLogins.map((entry) => (
-                  <div
-                    key={`login-${entry.login}`}
-                    className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
-                        {entry.name}
-                      </p>
-                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                        Login: {entry.login} · Vendedor (Login e Senha)
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void onRemoveVendorLogin(entry.login)}
-                      aria-label={`Remover acesso de ${entry.login}`}
-                      className="rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-error dark:text-dark-error px-gutter-md py-1 font-label text-label-sm shrink-0 cursor-pointer"
-                    >
-                      Remover
-                    </button>
-                  </div>
-                ))}
 
                 {staffRoles
                   .filter((entry) => entry.email !== ADMIN_EMAIL)

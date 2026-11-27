@@ -1,49 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-} from 'firebase/firestore';
 import { MenuView } from './components/MenuView';
 import { VendorView } from './components/VendorView';
 import {
-  DEFAULT_VENDOR_CREDENTIALS,
   INITIAL_CART,
   INITIAL_LICENSE,
-  INITIAL_ORDERS,
   INITIAL_PAUSED_IDS,
-  MENU_ITEMS,
   formatBRL,
-  formatDateTimeBR,
-  generateRandomSaltHex,
-  hashVendorPassword,
   isValidDateTimeBR,
-  isValidVendorLogin,
   parseDateTimeBR,
   type DeliveryMode,
   type LicenseState,
   type Order,
   type PaymentMethod,
   type StaffRoleEntry,
-  type VendorLoginEntry,
-} from './data/menuData';
-import {
-  ADMIN_EMAIL,
-  OperationType,
-  auth,
-  db,
-  googleProvider,
-  handleFirestoreError,
   type UserRole,
-} from './firebase';
+} from './data/menuData';
+import { auth, googleProvider } from './firebase';
 
 type ActiveScreen = 'menu' | 'vendor' | 'split';
 
@@ -114,29 +87,29 @@ export default function App() {
   const [isDark, setIsDark] = useState(true);
   const [cart, setCart] = useState<Record<string, number>>(loadInitialCart);
 
-  // Auth & RBAC state
+  // Server-backed session state held strictly in memory (never in localStorage)
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<UserRole>('cliente');
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [firebaseRole, setFirebaseRole] = useState<UserRole>('cliente');
-  const [vendorLoginSession, setVendorLoginSession] = useState<{
-    login: string;
-    name: string;
-  } | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [vendorPasswordConfigured, setVendorPasswordConfigured] = useState(true);
+  const [adminVendorPasswordSet, setAdminVendorPasswordSet] = useState(false);
+  const [supabaseNeedsSchema, setSupabaseNeedsSchema] = useState(false);
 
-  // Public store state (synced from Firestore store/public)
+  // Public store state (synced from /api/store/public -> Supabase)
   const [storeOpen, setStoreOpen] = useState(true);
   const [pausedIds, setPausedIds] = useState<string[]>(INITIAL_PAUSED_IDS);
   const [isLocked, setIsLocked] = useState(INITIAL_LICENSE.isLocked);
   const [expiryDate, setExpiryDate] = useState(INITIAL_LICENSE.expiryDate);
+  const [licenseKeyConfigured, setLicenseKeyConfigured] = useState(false);
 
-  // Restricted staff state (synced only for Vendedor & Administrador)
+  // Staff-only state (synced from /api/* -> Supabase)
   const [currentKey, setCurrentKey] = useState(INITIAL_LICENSE.currentKey);
-  const [ordersTodayBase, setOrdersTodayBase] = useState(16);
-  const [revenueTodayBase, setRevenueTodayBase] = useState(528);
+  const [ordersTodayBase, setOrdersTodayBase] = useState(0);
+  const [revenueTodayBase, setRevenueTodayBase] = useState(0);
   const [orders, setOrders] = useState<Order[]>([]);
   const [staffRoles, setStaffRoles] = useState<StaffRoleEntry[]>([]);
-  const [vendorLogins, setVendorLogins] = useState<VendorLoginEntry[]>([]);
 
   const [vendorTabRequest, setVendorTabRequest] = useState<'orders' | 'menu' | 'team'>('orders');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(loadInitialSound);
@@ -144,15 +117,18 @@ export default function App() {
 
   const soundEnabledRef = useRef(soundEnabled);
   const hasLoadedInitialOrdersRef = useRef(false);
-  const seenOrderIdsRef = useRef<Set<string>>(new Set());
-  const defaultVendorSeedAttemptedRef = useRef(false);
+  const seenOrderCodesRef = useRef<Set<string>>(new Set());
+  const authTokenRef = useRef<string | null>(authToken);
 
-  const userRole: UserRole = vendorLoginSession ? 'vendedor' : firebaseRole;
   const isStaff = userRole === 'vendedor' || userRole === 'administrador';
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
+
+  useEffect(() => {
+    authTokenRef.current = authToken;
+  }, [authToken]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -171,398 +147,209 @@ export default function App() {
     }
   }, [cart]);
 
-  // Ensure non-staff users can never stay on vendor or split screens
   useEffect(() => {
     if (!isStaff && screen !== 'menu') {
       setScreen('menu');
     }
   }, [isStaff, screen]);
 
-  // Ensure non-admins can never stay on the admin-only access tab
   useEffect(() => {
     if (userRole !== 'administrador' && vendorTabRequest === 'team') {
       setVendorTabRequest('orders');
     }
   }, [userRole, vendorTabRequest]);
 
-  // Listen to Firebase Auth state and resolve role
+  const apiFetch = useCallback(
+    async <T,>(url: string, init: RequestInit = {}, overrideToken?: string | null): Promise<T> => {
+      const headers = new Headers(init.headers);
+      if (init.body && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+      const tokenToUse = overrideToken !== undefined ? overrideToken : authTokenRef.current;
+      if (tokenToUse) {
+        headers.set('Authorization', `Bearer ${tokenToUse}`);
+      }
+      const res = await fetch(url, { ...init, headers });
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const payload = isJson ? ((await res.json().catch(() => ({}))) as T & { error?: string }) : ({} as T & { error?: string });
+      if (!res.ok) {
+        throw new Error(payload.error || 'Erro ao comunicar com o servidor.');
+      }
+      if (!isJson) {
+        throw new Error('Resposta inesperada do servidor.');
+      }
+      return payload;
+    },
+    [],
+  );
+
+  const refreshAuthStatus = useCallback(async () => {
+    try {
+      const status = await apiFetch<{
+        supabaseConfigured: boolean;
+        supabaseTablesReady: boolean;
+        vendorPasswordConfigured: boolean;
+        adminVendorPasswordSet: boolean;
+      }>('/api/auth/status', {}, null);
+      setVendorPasswordConfigured(Boolean(status.vendorPasswordConfigured));
+      setAdminVendorPasswordSet(Boolean(status.adminVendorPasswordSet));
+      setSupabaseNeedsSchema(Boolean(status.supabaseConfigured && !status.supabaseTablesReady));
+    } catch {
+      // Keep defaults on transient load failure
+    }
+  }, [apiFetch]);
+
+  const refreshPublicStore = useCallback(async () => {
+    try {
+      const pub = await apiFetch<{
+        storeOpen: boolean;
+        isLocked: boolean;
+        expiryDate: string;
+        pausedIds: string[];
+        licenseKeyConfigured?: boolean;
+      }>('/api/store/public', {}, null);
+      setStoreOpen(pub.storeOpen);
+      setIsLocked(pub.isLocked);
+      setExpiryDate(pub.expiryDate);
+      setLicenseKeyConfigured(Boolean(pub.licenseKeyConfigured));
+      setPausedIds(Array.isArray(pub.pausedIds) ? pub.pausedIds : []);
+    } catch {
+      // Ignore transient poll errors
+    }
+  }, [apiFetch]);
+
+  // Initial load & polling for public store status
+  useEffect(() => {
+    void refreshAuthStatus();
+    void refreshPublicStore();
+    const timer = window.setInterval(() => {
+      void refreshPublicStore();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [refreshAuthStatus, refreshPublicStore]);
+
+  // Restore Firebase Google Admin session on page load ONLY if already signed in via Google
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setAuthError('');
-      if (!user || !user.email) {
-        setUserEmail(null);
-        setFirebaseRole('cliente');
-        setVendorLoginSession(null);
-        setAuthLoading(false);
-        return;
-      }
-
-      const emailLower = user.email.toLowerCase();
-      setUserEmail(emailLower);
-
-      if (emailLower === ADMIN_EMAIL && user.emailVerified) {
-        setFirebaseRole('administrador');
-        setAuthLoading(false);
-        return;
-      }
-
-      const rolePath = `staff_roles/${emailLower}`;
+      if (!user || !user.email || !user.emailVerified) return;
+      if (authTokenRef.current) return;
       try {
-        const snap = await getDoc(doc(db, 'staff_roles', emailLower));
-        if (snap.exists()) {
-          const data = snap.data() as { role?: string };
-          if (data.role === 'administrador' && user.emailVerified) {
-            setFirebaseRole('administrador');
-          } else if (data.role === 'vendedor' && user.emailVerified) {
-            setFirebaseRole('vendedor');
-          } else {
-            setFirebaseRole('cliente');
-          }
-        } else {
-          setFirebaseRole('cliente');
-        }
-      } catch (error) {
-        handleFirestoreError(error, OperationType.GET, rolePath);
-      } finally {
-        setAuthLoading(false);
+        const idToken = await user.getIdToken();
+        const data = await apiFetch<{
+          token: string;
+          role: 'vendedor' | 'administrador';
+          email: string;
+        }>(
+          '/api/auth/admin-google',
+          {
+            method: 'POST',
+            body: JSON.stringify({ idToken }),
+          },
+          null,
+        );
+        setAuthToken(data.token);
+        setUserRole(data.role);
+        setUserEmail(data.email);
+      } catch {
+        // Non-staff Google session stays as cliente
       }
     });
-
     return () => unsubscribe();
-  }, []);
+  }, [apiFetch]);
 
-  // Subscribe to public store state (store/public)
-  useEffect(() => {
-    const publicRef = doc(db, 'store', 'public');
-    const unsubscribe = onSnapshot(
-      publicRef,
-      (snapshot) => {
-        if (snapshot.exists()) {
-          const data = snapshot.data() as {
-            storeOpen?: boolean;
-            isLocked?: boolean;
-            expiryDate?: string;
-            pausedIds?: string[];
-          };
-          if (typeof data.storeOpen === 'boolean') setStoreOpen(data.storeOpen);
-          if (typeof data.isLocked === 'boolean') setIsLocked(data.isLocked);
-          if (typeof data.expiryDate === 'string') {
-            const legacy =
-              data.expiryDate === '26/12/2026' ||
-              data.expiryDate === '26/01/2027' ||
-              data.expiryDate === '10/12/2026';
-            setExpiryDate(legacy ? INITIAL_LICENSE.expiryDate : data.expiryDate);
-          }
-          if (Array.isArray(data.pausedIds)) setPausedIds(data.pausedIds);
+  const processIncomingOrders = useCallback((list: Order[]) => {
+    const safeList = Array.isArray(list) ? list : [];
+    setOrders(safeList);
+
+    if (!hasLoadedInitialOrdersRef.current) {
+      for (const item of safeList) {
+        seenOrderCodesRef.current.add(item.id);
+      }
+      hasLoadedInitialOrdersRef.current = true;
+      return;
+    }
+
+    const newlyAdded = safeList.filter((item) => !seenOrderCodesRef.current.has(item.id));
+    for (const item of safeList) {
+      seenOrderCodesRef.current.add(item.id);
+    }
+
+    if (newlyAdded.length > 0) {
+      const newest = newlyAdded[0];
+      if (newest.status === 'Novo') {
+        setLatestIncomingOrder(newest);
+        if (soundEnabledRef.current) {
+          playNewOrderChime();
         }
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.GET, 'store/public');
-      },
-    );
-    return () => unsubscribe();
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          try {
+            new Notification(`Novo pedido ${newest.id} • Raquel Hamburgueria`, {
+              body: `${newest.customerName} (${newest.customerPhone}) — ${newest.itemsSummary}`,
+            });
+          } catch {
+            // Ignore embedded notification restrictions
+          }
+        }
+      }
+    }
   }, []);
 
-  // Initialize seed documents & subscribe to private store + orders ONLY for Vendedor / Administrador
+  const refreshStaffData = useCallback(async () => {
+    if (!authTokenRef.current || !isStaff) return;
+    try {
+      const [priv, ordersRes] = await Promise.all([
+        apiFetch<{
+          currentKey: string;
+          ordersTodayBase: number;
+          revenueTodayBase: number;
+        }>('/api/store/private'),
+        apiFetch<{ orders: Order[] }>('/api/orders'),
+      ]);
+      setCurrentKey(priv.currentKey || INITIAL_LICENSE.currentKey);
+      setOrdersTodayBase(Number(priv.ordersTodayBase) || 0);
+      setRevenueTodayBase(Number(priv.revenueTodayBase) || 0);
+      if (Array.isArray(ordersRes?.orders)) {
+        processIncomingOrders(ordersRes.orders);
+      }
+
+      if (userRole === 'administrador') {
+        const rolesRes = await apiFetch<{ staffRoles: StaffRoleEntry[] }>('/api/staff-roles');
+        setStaffRoles(Array.isArray(rolesRes?.staffRoles) ? rolesRes.staffRoles : []);
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('Sessão expirada')) {
+        setAuthToken(null);
+        setUserRole('cliente');
+        setUserEmail(null);
+      }
+    }
+  }, [apiFetch, isStaff, processIncomingOrders, userRole]);
+
+  // Poll staff orders & store private info when logged into Painel do Vendedor / Admin
   useEffect(() => {
-    if (!isStaff) {
+    if (!isStaff || !authToken) {
       setOrders([]);
+      setStaffRoles([]);
       setLatestIncomingOrder(null);
       hasLoadedInitialOrdersRef.current = false;
-      seenOrderIdsRef.current.clear();
+      seenOrderCodesRef.current.clear();
       return;
     }
 
-    let cancelled = false;
-
-    const ensureInitialStoreData = async () => {
-      try {
-        const publicSnap = await getDoc(doc(db, 'store', 'public'));
-        if (!publicSnap.exists() && !cancelled) {
-          await setDoc(doc(db, 'store', 'public'), {
-            storeOpen: true,
-            isLocked: false,
-            expiryDate: INITIAL_LICENSE.expiryDate,
-            pausedIds: INITIAL_PAUSED_IDS,
-            updatedAt: serverTimestamp(),
-          });
-        } else if (
-          publicSnap.exists() &&
-          !cancelled &&
-          ((publicSnap.data() as { expiryDate?: string }).expiryDate === '26/12/2026' ||
-            (publicSnap.data() as { expiryDate?: string }).expiryDate === '26/01/2027' ||
-            (publicSnap.data() as { expiryDate?: string }).expiryDate === '10/12/2026')
-        ) {
-          await updateDoc(doc(db, 'store', 'public'), {
-            expiryDate: INITIAL_LICENSE.expiryDate,
-            updatedAt: serverTimestamp(),
-          });
-        }
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, 'store/public');
-      }
-
-      try {
-        const privateSnap = await getDoc(doc(db, 'store', 'private'));
-        if (!privateSnap.exists() && !cancelled) {
-          await setDoc(doc(db, 'store', 'private'), {
-            currentKey: INITIAL_LICENSE.currentKey,
-            ordersTodayBase: 16,
-            revenueTodayBase: 528,
-            updatedAt: serverTimestamp(),
-          });
-
-          // Seed initial orders matching the design
-          for (const seed of INITIAL_ORDERS) {
-            const docId = seed.id.replace('#', '');
-            await setDoc(doc(db, 'orders', docId), {
-              orderCode: seed.id,
-              customerName: seed.customerName,
-              customerPhone: seed.customerPhone,
-              deliveryMode: seed.deliveryMode,
-              deliveryAddress: seed.deliveryAddress,
-              deliveryNeighborhood: seed.deliveryNeighborhood,
-              deliveryReference: seed.deliveryReference,
-              paymentMethod: seed.paymentMethod,
-              changeFor: seed.changeFor,
-              orderNotes: seed.orderNotes,
-              status: seed.status,
-              itemsSummary: seed.itemsSummary,
-              addressOrNote: seed.addressOrNote,
-              total: seed.total,
-              createdAtLabel: seed.createdAt,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          }
-        }
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, 'store/private');
-      }
-    };
-
-    void ensureInitialStoreData();
-
-    const unsubPrivate = onSnapshot(
-      doc(db, 'store', 'private'),
-      (snapshot) => {
-        if (snapshot.exists()) {
-          const data = snapshot.data() as {
-            currentKey?: string;
-            ordersTodayBase?: number;
-            revenueTodayBase?: number;
-          };
-          if (typeof data.currentKey === 'string') {
-            setCurrentKey(
-              data.currentKey === 'RAQUEL-1126' ? 'RAQUEL-3030' : data.currentKey,
-            );
-          }
-          if (typeof data.ordersTodayBase === 'number') {
-            setOrdersTodayBase(data.ordersTodayBase);
-          }
-          if (typeof data.revenueTodayBase === 'number') {
-            setRevenueTodayBase(data.revenueTodayBase);
-          }
-        }
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.GET, 'store/private');
-      },
-    );
-
-    const ordersQuery = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-    const unsubOrders = onSnapshot(
-      ordersQuery,
-      (snapshot) => {
-        const list: Order[] = snapshot.docs.map((d) => {
-          const data = d.data() as {
-            orderCode: string;
-            customerName?: string;
-            customerPhone?: string;
-            deliveryMode: DeliveryMode;
-            deliveryAddress?: string;
-            deliveryNeighborhood?: string;
-            deliveryReference?: string;
-            paymentMethod: PaymentMethod;
-            changeFor?: string;
-            orderNotes?: string;
-            status: Order['status'];
-            itemsSummary: string;
-            addressOrNote: string;
-            total: number;
-            createdAtLabel: string;
-          };
-          return {
-            id: data.orderCode || `#${d.id}`,
-            customerName: data.customerName || 'Cliente (pedido anterior)',
-            customerPhone: data.customerPhone || 'Não informado',
-            deliveryMode: data.deliveryMode,
-            deliveryAddress: data.deliveryAddress || data.addressOrNote || '',
-            deliveryNeighborhood: data.deliveryNeighborhood || '',
-            deliveryReference: data.deliveryReference || '',
-            paymentMethod: data.paymentMethod,
-            changeFor: data.changeFor || '',
-            orderNotes: data.orderNotes || '',
-            status: data.status,
-            itemsSummary: data.itemsSummary,
-            addressOrNote: data.addressOrNote,
-            total: data.total,
-            createdAt: data.createdAtLabel || 'Agora',
-          };
-        });
-        setOrders(list);
-
-        if (!hasLoadedInitialOrdersRef.current) {
-          for (const docItem of snapshot.docs) {
-            seenOrderIdsRef.current.add(docItem.id);
-          }
-          hasLoadedInitialOrdersRef.current = true;
-        } else {
-          const newChanges = snapshot
-            .docChanges()
-            .filter(
-              (change) =>
-                change.type === 'added' && !seenOrderIdsRef.current.has(change.doc.id),
-            );
-
-          for (const docItem of snapshot.docs) {
-            seenOrderIdsRef.current.add(docItem.id);
-          }
-
-          if (newChanges.length > 0) {
-            const newestDoc = newChanges[0].doc;
-            const newestData = newestDoc.data() as { orderCode?: string };
-            const targetCode = newestData.orderCode || `#${newestDoc.id}`;
-            const matchedOrder = list.find((o) => o.id === targetCode);
-
-            if (matchedOrder && matchedOrder.status === 'Novo') {
-              setLatestIncomingOrder(matchedOrder);
-              if (soundEnabledRef.current) {
-                playNewOrderChime();
-              }
-              if (
-                typeof window !== 'undefined' &&
-                'Notification' in window &&
-                Notification.permission === 'granted'
-              ) {
-                try {
-                  new Notification(`Novo pedido ${matchedOrder.id} • Raquel Hamburgueria`, {
-                    body: `${matchedOrder.customerName} (${matchedOrder.customerPhone}) — ${matchedOrder.itemsSummary}`,
-                  });
-                } catch {
-                  // Ignore notification restriction in embedded frames
-                }
-              }
-            }
-          }
-        }
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'orders');
-      },
-    );
+    void refreshStaffData();
+    const timer = window.setInterval(() => {
+      void refreshStaffData();
+    }, 3000);
 
     return () => {
-      cancelled = true;
-      hasLoadedInitialOrdersRef.current = false;
-      seenOrderIdsRef.current.clear();
-      unsubPrivate();
-      unsubOrders();
+      window.clearInterval(timer);
     };
-  }, [isStaff]);
-
-  // Subscribe to staff_roles and vendor_logins ONLY when signed in as Administrador
-  useEffect(() => {
-    if (firebaseRole !== 'administrador' || vendorLoginSession !== null) {
-      setStaffRoles([]);
-      setVendorLogins([]);
-      if (firebaseRole !== 'administrador') {
-        defaultVendorSeedAttemptedRef.current = false;
-      }
-      return;
-    }
-
-    const unsubRoles = onSnapshot(
-      collection(db, 'staff_roles'),
-      (snapshot) => {
-        const list: StaffRoleEntry[] = snapshot.docs.map((d) => {
-          const data = d.data() as StaffRoleEntry;
-          return {
-            email: data.email,
-            login: data.login || data.email.split('@')[0],
-            name: data.name,
-            role: data.role,
-          };
-        });
-        setStaffRoles(list);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'staff_roles');
-      },
-    );
-
-    const unsubVendorLogins = onSnapshot(
-      collection(db, 'vendor_logins'),
-      (snapshot) => {
-        const list: VendorLoginEntry[] = snapshot.docs.map((d) => {
-          const data = d.data() as VendorLoginEntry;
-          return {
-            login: data.login || d.id,
-            name: data.name,
-            salt: data.salt,
-            passwordHash: data.passwordHash,
-            active: data.active,
-          };
-        });
-        setVendorLogins(list);
-
-        let alreadySeeded = false;
-        try {
-          alreadySeeded = localStorage.getItem('raquel_default_vendor_login_seeded_v1') === '1';
-        } catch {
-          alreadySeeded = false;
-        }
-
-        if (list.length === 0 && !alreadySeeded && !defaultVendorSeedAttemptedRef.current) {
-          defaultVendorSeedAttemptedRef.current = true;
-          void (async () => {
-            try {
-              const salt = generateRandomSaltHex();
-              const passwordHash = await hashVendorPassword(salt, DEFAULT_VENDOR_CREDENTIALS.password);
-              await setDoc(doc(db, 'vendor_logins', DEFAULT_VENDOR_CREDENTIALS.login), {
-                login: DEFAULT_VENDOR_CREDENTIALS.login,
-                name: DEFAULT_VENDOR_CREDENTIALS.name,
-                salt,
-                passwordHash,
-                active: true,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-              try {
-                localStorage.setItem('raquel_default_vendor_login_seeded_v1', '1');
-              } catch {
-                // Ignore storage write errors
-              }
-            } catch (error) {
-              handleFirestoreError(
-                error,
-                OperationType.WRITE,
-                `vendor_logins/${DEFAULT_VENDOR_CREDENTIALS.login}`,
-              );
-            }
-          })();
-        }
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'vendor_logins');
-      },
-    );
-
-    return () => {
-      unsubRoles();
-      unsubVendorLogins();
-    };
-  }, [firebaseRole, vendorLoginSession]);
+  }, [isStaff, authToken, refreshStaffData]);
 
   const isExpiredByTime = useMemo(() => {
     const parsed = parseDateTimeBR(expiryDate);
@@ -574,8 +361,9 @@ export default function App() {
       isLocked: isLocked || isExpiredByTime,
       expiryDate,
       currentKey,
+      keyConfigured: licenseKeyConfigured,
     }),
-    [isLocked, isExpiredByTime, expiryDate, currentKey],
+    [isLocked, isExpiredByTime, expiryDate, currentKey, licenseKeyConfigured],
   );
 
   const ordersToday = ordersTodayBase + orders.length;
@@ -588,95 +376,82 @@ export default function App() {
     setAuthError('');
     setAuthLoading(true);
     try {
-      setVendorLoginSession(null);
-      await signInWithPopup(auth, googleProvider);
-    } catch {
-      setAuthError('Não foi possível concluir o login do administrador com o Google.');
+      const result = await signInWithPopup(auth, googleProvider);
+      const idToken = await result.user.getIdToken();
+      const data = await apiFetch<{
+        token: string;
+        role: 'vendedor' | 'administrador';
+        email: string;
+      }>(
+        '/api/auth/admin-google',
+        {
+          method: 'POST',
+          body: JSON.stringify({ idToken }),
+        },
+        null,
+      );
+      setAuthToken(data.token);
+      setUserRole(data.role);
+      setUserEmail(data.email);
+      setVendorTabRequest(data.role === 'administrador' ? 'team' : 'orders');
+      setScreen('vendor');
+    } catch (error) {
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível concluir o login do administrador com o Google.',
+      );
+    } finally {
       setAuthLoading(false);
     }
   };
 
-  const handleSignInVendor = async (login: string, password: string): Promise<boolean> => {
+  const handleSignInVendor = async (password: string): Promise<boolean> => {
     setAuthError('');
-    const cleanLogin = login.trim().toLowerCase();
-    if (!isValidVendorLogin(cleanLogin) || password.length < 3) {
-      setAuthError('Informe o login válido e a senha fornecida pelo administrador.');
-      return false;
-    }
-
     setAuthLoading(true);
     try {
-      let currentUser = auth.currentUser;
-      if (!currentUser || !currentUser.email || !currentUser.emailVerified) {
-        const result = await signInWithPopup(auth, googleProvider);
-        currentUser = result.user;
-      }
-
-      const emailLower = (currentUser.email || '').toLowerCase();
-      let isAuthorizedStaff = emailLower === ADMIN_EMAIL && currentUser.emailVerified;
-      if (!isAuthorizedStaff && emailLower) {
-        const roleSnap = await getDoc(doc(db, 'staff_roles', emailLower));
-        if (roleSnap.exists()) {
-          const r = (roleSnap.data() as { role?: string }).role;
-          isAuthorizedStaff = (r === 'administrador' || r === 'vendedor') && currentUser.emailVerified;
-        }
-      }
-
-      if (!isAuthorizedStaff) {
-        setAuthError(
-          'Esta conta Google ainda não foi liberada pelo Administrador na aba Acessos.',
-        );
-        setAuthLoading(false);
-        return false;
-      }
-
-      let loginSnap = await getDoc(doc(db, 'vendor_logins', cleanLogin));
-      if (!loginSnap.exists() && cleanLogin === DEFAULT_VENDOR_CREDENTIALS.login && emailLower === ADMIN_EMAIL) {
-        const salt = generateRandomSaltHex();
-        const passwordHash = await hashVendorPassword(salt, DEFAULT_VENDOR_CREDENTIALS.password);
-        await setDoc(doc(db, 'vendor_logins', DEFAULT_VENDOR_CREDENTIALS.login), {
-          login: DEFAULT_VENDOR_CREDENTIALS.login,
-          name: DEFAULT_VENDOR_CREDENTIALS.name,
-          salt,
-          passwordHash,
-          active: true,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        loginSnap = await getDoc(doc(db, 'vendor_logins', cleanLogin));
-      }
-
-      if (!loginSnap.exists()) {
-        setAuthError('Login ou senha incorretos. Solicite os dados ao administrador.');
-        setAuthLoading(false);
-        return false;
-      }
-
-      const vendorData = loginSnap.data() as VendorLoginEntry;
-      const candidateHash = await hashVendorPassword(vendorData.salt, password);
-      if (!vendorData.active || candidateHash !== vendorData.passwordHash) {
-        setAuthError('Login ou senha incorretos. Solicite os dados ao administrador.');
-        setAuthLoading(false);
-        return false;
-      }
-
-      setVendorLoginSession({ login: vendorData.login, name: vendorData.name });
+      const data = await apiFetch<{
+        token: string;
+        role: 'vendedor';
+        name: string;
+      }>(
+        '/api/auth/vendor-login',
+        {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        },
+        null,
+      );
+      setAuthToken(data.token);
+      setUserRole('vendedor');
+      setUserEmail('Painel do Vendedor');
       setVendorTabRequest('orders');
       setScreen('vendor');
-      setAuthLoading(false);
       return true;
-    } catch {
-      setAuthError('Não foi possível validar o acesso do vendedor. Tente novamente.');
-      setAuthLoading(false);
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : 'Senha incorreta. Tente novamente.',
+      );
+      void refreshAuthStatus();
       return false;
+    } finally {
+      setAuthLoading(false);
     }
   };
 
   const handleSignOut = async () => {
-    setVendorLoginSession(null);
-    await signOut(auth);
+    setAuthToken(null);
+    setUserRole('cliente');
+    setUserEmail(null);
     setVendorTabRequest('orders');
     setScreen('menu');
+    try {
+      if (auth.currentUser) {
+        await signOut(auth);
+      }
+    } catch {
+      // Ignore Firebase sign-out errors
+    }
   };
 
   const handleUpdateQty = (id: string, delta: number) => {
@@ -695,70 +470,91 @@ export default function App() {
 
   const handleToggleStore = async () => {
     if (!isStaff) return;
-    try {
-      await updateDoc(doc(db, 'store', 'public'), {
-        storeOpen: !storeOpen,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, 'store/public');
-    }
+    const pub = await apiFetch<{
+      storeOpen: boolean;
+      isLocked: boolean;
+      expiryDate: string;
+      pausedIds: string[];
+    }>('/api/store/public', {
+      method: 'PATCH',
+      body: JSON.stringify({ storeOpen: !storeOpen }),
+    });
+    setStoreOpen(Boolean(pub.storeOpen));
+    setIsLocked(Boolean(pub.isLocked));
+    if (pub.expiryDate) setExpiryDate(pub.expiryDate);
+    setPausedIds(Array.isArray(pub.pausedIds) ? pub.pausedIds : []);
   };
 
   const handleToggleLockSim = async () => {
     if (!isStaff) return;
-    try {
-      await updateDoc(doc(db, 'store', 'public'), {
-        isLocked: !isLocked,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, 'store/public');
-    }
+    const pub = await apiFetch<{
+      storeOpen: boolean;
+      isLocked: boolean;
+      expiryDate: string;
+      pausedIds: string[];
+    }>('/api/store/public', {
+      method: 'PATCH',
+      body: JSON.stringify({ isLocked: !isLocked }),
+    });
+    setStoreOpen(Boolean(pub.storeOpen));
+    setIsLocked(Boolean(pub.isLocked));
+    if (pub.expiryDate) setExpiryDate(pub.expiryDate);
+    setPausedIds(Array.isArray(pub.pausedIds) ? pub.pausedIds : []);
   };
 
   const handleSaveAdminLicense = async (newKey: string, newExpiry: string) => {
     if (userRole !== 'administrador') return;
     const sanitizedKey = newKey.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40);
     const trimmedExpiry = newExpiry.trim();
-    if (sanitizedKey.length < 4 || !isValidDateTimeBR(trimmedExpiry)) {
-      return;
-    }
+    if (sanitizedKey.length < 4 || !isValidDateTimeBR(trimmedExpiry)) return;
 
-    try {
-      await updateDoc(doc(db, 'store', 'public'), {
-        isLocked: false,
-        expiryDate: trimmedExpiry,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, 'store/public');
-    }
-
-    try {
-      await updateDoc(doc(db, 'store', 'private'), {
-        currentKey: sanitizedKey,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, 'store/private');
-    }
+    const data = await apiFetch<{
+      public: {
+        storeOpen: boolean;
+        isLocked: boolean;
+        expiryDate: string;
+        pausedIds: string[];
+        licenseKeyConfigured?: boolean;
+      };
+      private: { currentKey: string };
+    }>('/api/store/license', {
+      method: 'PUT',
+      body: JSON.stringify({ currentKey: sanitizedKey, expiryDate: trimmedExpiry }),
+    });
+    setIsLocked(Boolean(data.public?.isLocked));
+    if (data.public?.expiryDate) setExpiryDate(data.public.expiryDate);
+    if (data.private?.currentKey) setCurrentKey(data.private.currentKey);
+    setLicenseKeyConfigured(Boolean(data.public?.licenseKeyConfigured ?? data.private?.currentKey));
   };
 
-  const handleUnlockWithKey = async (enteredKey: string): Promise<boolean> => {
-    if (!isStaff) return false;
-    const normalized = enteredKey.trim().toUpperCase();
-    if (!normalized || normalized !== currentKey) {
-      return false;
-    }
+  const handleUnlockWithKey = async (
+    enteredKey: string,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!isStaff) return { ok: false, error: 'Acesso não autorizado.' };
     try {
-      await updateDoc(doc(db, 'store', 'public'), {
-        isLocked: false,
-        updatedAt: serverTimestamp(),
+      const data = await apiFetch<{
+        unlocked: boolean;
+        public: { isLocked: boolean; licenseKeyConfigured?: boolean };
+      }>('/api/store/unlock', {
+        method: 'POST',
+        body: JSON.stringify({ key: enteredKey }),
       });
-      return true;
+      if (data.unlocked) {
+        setIsLocked(Boolean(data.public?.isLocked));
+        if (typeof data.public?.licenseKeyConfigured === 'boolean') {
+          setLicenseKeyConfigured(data.public.licenseKeyConfigured);
+        }
+        return { ok: true };
+      }
+      return { ok: false, error: 'Senha de liberação incorreta.' };
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, 'store/public');
+      return {
+        ok: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível validar a senha de liberação.',
+      };
     }
   };
 
@@ -783,93 +579,51 @@ export default function App() {
     changeFor: string;
     orderNotes: string;
   }): Promise<string> => {
-    const suffix = String(Date.now()).slice(-4);
-    const orderCode = `#RQ-${suffix}`;
-    const docId = `RQ-${suffix}-${Math.random().toString(36).slice(2, 6)}`;
-
-    let total = 0;
-    const parts: string[] = [];
-    for (const [id, qty] of Object.entries(cart)) {
-      if (qty <= 0) continue;
-      const item = MENU_ITEMS.find((m) => m.id === id);
-      if (item) {
-        const subtotal = item.price * qty;
-        total += subtotal;
-        parts.push(`${qty}x ${item.name} (${formatBRL(subtotal)})`);
-      }
-    }
-
-    const cleanName = customerName.trim().slice(0, 80);
-    const cleanPhone = customerPhone.trim().slice(0, 25);
-    const cleanAddress =
-      deliveryMode === 'entrega'
-        ? deliveryAddress.trim().slice(0, 200)
-        : 'Retirada no balcão';
-    const cleanNeighborhood =
-      deliveryMode === 'entrega' ? deliveryNeighborhood.trim().slice(0, 100) : '';
-    const cleanReference = deliveryReference.trim().slice(0, 180);
-    const cleanChangeFor =
-      paymentMethod === 'Dinheiro' ? changeFor.trim().slice(0, 40) : '';
-    const cleanNotes = orderNotes.trim().slice(0, 250);
-
-    const itemsSummary = parts.join(' • ').slice(0, 500);
-    const addressOrNote =
-      deliveryMode === 'entrega'
-        ? `${cleanAddress}${cleanNeighborhood ? ` — ${cleanNeighborhood}` : ''}${
-            cleanReference ? ` (Ref: ${cleanReference})` : ''
-          }`.slice(0, 300)
-        : `Retirada no balcão${cleanReference ? ` — ${cleanReference}` : ''}`.slice(0, 300);
-
-    try {
-      await setDoc(doc(db, 'orders', docId), {
-        orderCode,
-        customerName: cleanName,
-        customerPhone: cleanPhone,
+    const data = await apiFetch<{ order: Order }>('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        cart,
+        customerName,
+        customerPhone,
         deliveryMode,
-        deliveryAddress: cleanAddress,
-        deliveryNeighborhood: cleanNeighborhood,
-        deliveryReference: cleanReference,
+        deliveryAddress,
+        deliveryNeighborhood,
+        deliveryReference,
         paymentMethod,
-        changeFor: cleanChangeFor,
-        orderNotes: cleanNotes,
-        status: 'Novo',
-        itemsSummary,
-        addressOrNote,
-        total,
-        createdAtLabel: formatDateTimeBR(new Date()),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      setCart({});
-      return orderCode;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `orders/${docId}`);
+        changeFor,
+        orderNotes,
+      }),
+    });
+    setCart({});
+    if (isStaff && authTokenRef.current) {
+      void refreshStaffData();
     }
+    return data.order.id;
+  };
+
+  const handleResetMetrics = async () => {
+    if (!isStaff) return;
+    const data = await apiFetch<{
+      private: { currentKey: string; ordersTodayBase: number; revenueTodayBase: number };
+      orders: Order[];
+    }>('/api/store/reset-metrics', {
+      method: 'POST',
+    });
+    setOrdersTodayBase(Number(data.private?.ordersTodayBase) || 0);
+    setRevenueTodayBase(Number(data.private?.revenueTodayBase) || 0);
+    setOrders(Array.isArray(data.orders) ? data.orders : []);
+    setLatestIncomingOrder(null);
+    seenOrderCodesRef.current.clear();
   };
 
   const handleAdvanceOrder = async (orderCode: string) => {
     if (!isStaff) return;
-    const target = orders.find((o) => o.id === orderCode);
-    if (!target || target.status === 'Pronto') return;
-
-    const nextStatus = target.status === 'Novo' ? 'Em preparo' : 'Pronto';
-    // Locate underlying Firestore doc by querying orders snapshot or matching doc id
-    try {
-      const ordersQuery = query(collection(db, 'orders'));
-      // We can match orderCode cleanly via collection snapshot or store docId; let's match via doc lookup:
-      // Actually let's check both docId formats or keep docId in Order! Wait: let's look up via getDocs if needed, OR even cleaner: store docId on Order? Let's keep Order.id as orderCode for UI and resolve docId cleanly:
-      const { getDocs, where } = await import('firebase/firestore');
-      const q = query(ordersQuery, where('orderCode', '==', orderCode));
-      const snap = await getDocs(q);
-      for (const d of snap.docs) {
-        await updateDoc(doc(db, 'orders', d.id), {
-          status: nextStatus,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `orders/${orderCode}`);
-    }
+    const data = await apiFetch<{ order: Order }>(
+      `/api/orders/${encodeURIComponent(orderCode)}/advance`,
+      { method: 'PATCH' },
+    );
+    if (!data?.order) return;
+    setOrders((prev) => prev.map((o) => (o.id === data.order.id ? data.order : o)));
   };
 
   const handleToggleItemAvailability = async (itemId: string) => {
@@ -879,73 +633,28 @@ export default function App() {
       ? pausedIds.filter((id) => id !== itemId)
       : [...pausedIds, itemId];
 
-    try {
-      await updateDoc(doc(db, 'store', 'public'), {
-        pausedIds: nextPaused,
-        updatedAt: serverTimestamp(),
+    const pub = await apiFetch<{ pausedIds: string[] }>('/api/store/public', {
+      method: 'PATCH',
+      body: JSON.stringify({ pausedIds: nextPaused }),
+    });
+    setPausedIds(Array.isArray(pub.pausedIds) ? pub.pausedIds : []);
+    if (!exists) {
+      setCart((prev) => {
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
       });
-      if (!exists) {
-        setCart((prev) => {
-          const next = { ...prev };
-          delete next[itemId];
-          return next;
-        });
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, 'store/public');
     }
   };
 
-  const handleCreateVendorAccess = async ({
-    name,
-    login,
-    password,
-  }: {
-    name: string;
-    login: string;
-    password: string;
-  }): Promise<void> => {
+  const handleUpdateVendorPassword = async (password: string): Promise<void> => {
     if (userRole !== 'administrador') return;
-    const cleanLogin = login.trim().toLowerCase();
-    const cleanName = name.trim().slice(0, 80);
-    const salt = generateRandomSaltHex();
-    const passwordHash = await hashVendorPassword(salt, password);
-
-    const docRef = doc(db, 'vendor_logins', cleanLogin);
-    try {
-      const existingSnap = await getDoc(docRef);
-      if (existingSnap.exists()) {
-        await updateDoc(docRef, {
-          name: cleanName,
-          salt,
-          passwordHash,
-          active: true,
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        await setDoc(docRef, {
-          login: cleanLogin,
-          name: cleanName,
-          salt,
-          passwordHash,
-          active: true,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `vendor_logins/${cleanLogin}`);
-    }
-  };
-
-  const handleRemoveVendorLogin = async (login: string) => {
-    if (userRole !== 'administrador') return;
-    const cleanLogin = login.trim().toLowerCase();
-    try {
-      await deleteDoc(doc(db, 'vendor_logins', cleanLogin));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `vendor_logins/${cleanLogin}`);
-    }
+    await apiFetch('/api/auth/vendor-password', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+    setVendorPasswordConfigured(true);
+    setAdminVendorPasswordSet(true);
   };
 
   const handleAddGoogleStaffAccess = async ({
@@ -958,29 +667,20 @@ export default function App() {
     role: 'vendedor' | 'administrador';
   }): Promise<void> => {
     if (userRole !== 'administrador') return;
-    const emailLower = email.trim().toLowerCase();
-    try {
-      await setDoc(doc(db, 'staff_roles', emailLower), {
-        email: emailLower,
-        login: emailLower.slice(0, 160),
-        name: name.trim().slice(0, 80),
-        role,
-        createdAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `staff_roles/${emailLower}`);
-    }
+    const res = await apiFetch<{ staffRoles: StaffRoleEntry[] }>('/api/staff-roles', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, role }),
+    });
+    setStaffRoles(Array.isArray(res.staffRoles) ? res.staffRoles : []);
   };
 
   const handleRemoveStaffRole = async (email: string) => {
     if (userRole !== 'administrador') return;
-    const emailLower = email.trim().toLowerCase();
-    if (emailLower === ADMIN_EMAIL) return;
-    try {
-      await deleteDoc(doc(db, 'staff_roles', emailLower));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `staff_roles/${emailLower}`);
-    }
+    const res = await apiFetch<{ staffRoles: StaffRoleEntry[] }>(
+      `/api/staff-roles/${encodeURIComponent(email)}`,
+      { method: 'DELETE' },
+    );
+    setStaffRoles(Array.isArray(res.staffRoles) ? res.staffRoles : []);
   };
 
   const pendingOrdersCount = orders.filter((o) => o.status !== 'Pronto').length;
@@ -1187,9 +887,10 @@ export default function App() {
           onUnlockWithKey={handleUnlockWithKey}
           onPlaceOrder={handlePlaceOrder}
           userRole={userRole}
-          userEmail={vendorLoginSession ? vendorLoginSession.login : userEmail}
+          userEmail={userEmail}
           authLoading={authLoading}
           authError={authError}
+          vendorPasswordConfigured={vendorPasswordConfigured}
           onSignInAdmin={handleSignInAdmin}
           onSignInVendor={handleSignInVendor}
           onSignOut={handleSignOut}
@@ -1205,7 +906,7 @@ export default function App() {
       {isStaff && screen === 'vendor' && (
         <VendorView
           userRole={userRole}
-          userEmail={vendorLoginSession ? vendorLoginSession.login : userEmail}
+          userEmail={userEmail}
           requestedTab={vendorTabRequest}
           onTabChange={setVendorTabRequest}
           storeOpen={storeOpen}
@@ -1221,13 +922,14 @@ export default function App() {
           pausedIds={pausedIds}
           onToggleItemAvailability={handleToggleItemAvailability}
           staffRoles={staffRoles}
-          vendorLogins={vendorLogins}
-          onCreateVendorAccess={handleCreateVendorAccess}
-          onRemoveVendorLogin={handleRemoveVendorLogin}
+          adminVendorPasswordSet={adminVendorPasswordSet}
+          onUpdateVendorPassword={handleUpdateVendorPassword}
           onAddGoogleStaffAccess={handleAddGoogleStaffAccess}
           onRemoveStaffRole={handleRemoveStaffRole}
           soundEnabled={soundEnabled}
           onToggleSound={handleToggleSound}
+          onResetMetrics={handleResetMetrics}
+          supabaseNeedsSchema={supabaseNeedsSchema}
         />
       )}
 
@@ -1244,9 +946,10 @@ export default function App() {
               onUnlockWithKey={handleUnlockWithKey}
               onPlaceOrder={handlePlaceOrder}
               userRole={userRole}
-              userEmail={vendorLoginSession ? vendorLoginSession.login : userEmail}
+              userEmail={userEmail}
               authLoading={authLoading}
               authError={authError}
+              vendorPasswordConfigured={vendorPasswordConfigured}
               onSignInAdmin={handleSignInAdmin}
               onSignInVendor={handleSignInVendor}
               onSignOut={handleSignOut}
@@ -1260,7 +963,7 @@ export default function App() {
           <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
             <VendorView
               userRole={userRole}
-              userEmail={vendorLoginSession ? vendorLoginSession.login : userEmail}
+              userEmail={userEmail}
               requestedTab={vendorTabRequest}
               onTabChange={setVendorTabRequest}
               storeOpen={storeOpen}
@@ -1276,13 +979,14 @@ export default function App() {
               pausedIds={pausedIds}
               onToggleItemAvailability={handleToggleItemAvailability}
               staffRoles={staffRoles}
-              vendorLogins={vendorLogins}
-              onCreateVendorAccess={handleCreateVendorAccess}
-              onRemoveVendorLogin={handleRemoveVendorLogin}
+              adminVendorPasswordSet={adminVendorPasswordSet}
+              onUpdateVendorPassword={handleUpdateVendorPassword}
               onAddGoogleStaffAccess={handleAddGoogleStaffAccess}
               onRemoveStaffRole={handleRemoveStaffRole}
               soundEnabled={soundEnabled}
               onToggleSound={handleToggleSound}
+              onResetMetrics={handleResetMetrics}
+              supabaseNeedsSchema={supabaseNeedsSchema}
               compactWidth
             />
           </div>

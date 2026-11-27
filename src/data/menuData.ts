@@ -1,3 +1,6 @@
+export const ADMIN_EMAIL = 'anderson10desouza@gmail.com';
+export type UserRole = 'administrador' | 'vendedor' | 'cliente';
+
 export type MenuCategory = 'hamburgueres' | 'batatinhas' | 'bebidas' | 'sanduiches';
 
 export interface MenuItem {
@@ -36,6 +39,7 @@ export interface LicenseState {
   isLocked: boolean;
   expiryDate: string;
   currentKey: string;
+  keyConfigured?: boolean;
 }
 
 export interface StaffRoleEntry {
@@ -249,47 +253,12 @@ export const INITIAL_CART: Record<string, number> = {};
 
 export const INITIAL_PAUSED_IDS: string[] = ['coca-1l'];
 
-export const INITIAL_ORDERS: Order[] = [
-  {
-    id: '#RQ-408',
-    customerName: 'Maria Oliveira',
-    customerPhone: '(82) 99912-4410',
-    deliveryMode: 'entrega',
-    deliveryAddress: 'Rua das Palmeiras, nº 145',
-    deliveryNeighborhood: 'Centro',
-    deliveryReference: 'Casa de portão branco ao lado da padaria',
-    paymentMethod: 'Pix',
-    changeFor: '',
-    orderNotes: 'Sem cebola na calabresa',
-    status: 'Novo',
-    itemsSummary: '1x 2 Especial da Casa (R$ 30,00) • 1x 3 X - Calabresa (R$ 20,00)',
-    addressOrNote: 'Rua das Palmeiras, nº 145 — Centro (Ref: Casa de portão branco ao lado da padaria)',
-    total: 50,
-    createdAt: '26/11/2026 05:55',
-  },
-  {
-    id: '#RQ-407',
-    customerName: 'Carlos Eduardo',
-    customerPhone: '(82) 99841-7703',
-    deliveryMode: 'retirada',
-    deliveryAddress: 'Retirada no balcão',
-    deliveryNeighborhood: '',
-    deliveryReference: 'Cliente retira em 15 minutos',
-    paymentMethod: 'Cartão',
-    changeFor: '',
-    orderNotes: 'Maionese temperada à parte',
-    status: 'Em preparo',
-    itemsSummary: '2x X-Tudo (R$ 52,00) • 1x Coca-Cola 1L (R$ 12,00)',
-    addressOrNote: 'Retirada no balcão — Cliente retira em 15 minutos',
-    total: 64,
-    createdAt: '26/11/2026 05:43',
-  },
-];
+export const INITIAL_ORDERS: Order[] = [];
 
 export const INITIAL_LICENSE: LicenseState = {
   isLocked: false,
   expiryDate: '10/12/2026 23:59',
-  currentKey: 'RAQUEL-3030',
+  currentKey: '',
 };
 
 export function formatBRL(val: number): string {
@@ -351,12 +320,6 @@ export function isValidVendorLogin(value: string): boolean {
   const clean = value.trim().toLowerCase();
   return /^[a-z0-9_-]{3,60}$/.test(clean);
 }
-
-export const DEFAULT_VENDOR_CREDENTIALS = {
-  name: 'Raquel',
-  login: 'raquel',
-  password: '123',
-} as const;
 
 export function generateRandomSaltHex(byteLength = 16): string {
   const bytes = new Uint8Array(byteLength);

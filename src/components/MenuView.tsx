@@ -35,7 +35,7 @@ interface MenuViewProps {
   storeOpen: boolean;
   license: LicenseState;
   onSaveAdminLicense: (newKey: string, newExpiry: string) => Promise<void>;
-  onUnlockWithKey: (enteredKey: string) => Promise<boolean>;
+  onUnlockWithKey: (enteredKey: string) => Promise<{ ok: boolean; error?: string }>;
   onPlaceOrder: (payload: {
     customerName: string;
     customerPhone: string;
@@ -51,8 +51,9 @@ interface MenuViewProps {
   userEmail: string | null;
   authLoading: boolean;
   authError: string;
+  vendorPasswordConfigured: boolean;
   onSignInAdmin: () => Promise<void>;
-  onSignInVendor: (login: string, password: string) => Promise<boolean>;
+  onSignInVendor: (password: string) => Promise<boolean>;
   onSignOut: () => Promise<void>;
   onOpenVendorPanel: (tab?: 'orders' | 'team') => void;
   compactWidth?: boolean;
@@ -71,6 +72,7 @@ export function MenuView({
   userEmail,
   authLoading,
   authError,
+  vendorPasswordConfigured,
   onSignInAdmin,
   onSignInVendor,
   onSignOut,
@@ -118,7 +120,6 @@ export function MenuView({
 
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [accessMode, setAccessMode] = useState<'vendedor' | 'admin'>('vendedor');
-  const [vendorLoginInput, setVendorLoginInput] = useState('');
   const [vendorPassInput, setVendorPassInput] = useState('');
   const [showVendorPass, setShowVendorPass] = useState(false);
   const [localLoginError, setLocalLoginError] = useState('');
@@ -282,16 +283,23 @@ export function MenuView({
         });
         return;
       }
-      await onSaveAdminLicense(cleanKey, combinedExpiry);
-      setLicenseFeedback({
-        type: 'success',
-        text: `Senha ${cleanKey} e vencimento ${combinedExpiry} salvos.`,
-      });
+      try {
+        await onSaveAdminLicense(cleanKey, combinedExpiry);
+        setLicenseFeedback({
+          type: 'success',
+          text: `Senha ${cleanKey} e vencimento ${combinedExpiry} salvos.`,
+        });
+      } catch (error) {
+        setLicenseFeedback({
+          type: 'error',
+          text: error instanceof Error ? error.message : 'Não foi possível salvar a licença.',
+        });
+      }
       return;
     }
 
-    const ok = await onUnlockWithKey(licenseInput);
-    if (ok) {
+    const result = await onUnlockWithKey(licenseInput);
+    if (result.ok) {
       setLicenseFeedback({
         type: 'success',
         text: `Licença liberada e ativa até ${license.expiryDate}.`,
@@ -300,7 +308,8 @@ export function MenuView({
     } else {
       setLicenseFeedback({
         type: 'error',
-        text: 'Senha incorreta. Solicite a senha ao administrador.',
+        text:
+          result.error || 'Senha incorreta. Solicite a senha de liberação ao administrador.',
       });
     }
   };
@@ -352,7 +361,7 @@ export function MenuView({
             setLocalLoginError('');
             setVendorPassInput('');
             setAccessMode('vendedor');
-            setLicenseInput(isAdmin ? license.currentKey : '');
+            setLicenseInput('');
             const [d, t] = license.expiryDate.split(' ');
             setAdminDateInput(d || '10/12/2026');
             setAdminTimeInput(t || '23:59');
@@ -743,7 +752,7 @@ export function MenuView({
               setLocalLoginError('');
               setVendorPassInput('');
               setAccessMode('vendedor');
-              setLicenseInput(isAdmin ? license.currentKey : '');
+              setLicenseInput('');
               const [d, t] = license.expiryDate.split(' ');
               setAdminDateInput(d || '10/12/2026');
               setAdminTimeInput(t || '23:59');
@@ -1356,7 +1365,7 @@ export function MenuView({
                     maxLength={40}
                     value={licenseInput}
                     onChange={(e) => setLicenseInput(e.target.value)}
-                    placeholder="Ex: RAQUEL-3030"
+                    placeholder="Digite a senha de liberação"
                     className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                   />
                 </div>
@@ -1499,15 +1508,17 @@ export function MenuView({
                     onSubmit={async (e) => {
                       e.preventDefault();
                       setLocalLoginError('');
-                      if (!vendorLoginInput.trim()) {
-                        setLocalLoginError('Informe o login fornecido pelo administrador.');
+                      if (!vendorPasswordConfigured) {
+                        setLocalLoginError(
+                          'A senha do painel ainda não foi criada pelo Administrador.',
+                        );
                         return;
                       }
-                      if (vendorPassInput.length < 3) {
-                        setLocalLoginError('Informe a senha de acesso (mínimo 3 caracteres).');
+                      if (vendorPassInput.length < 4) {
+                        setLocalLoginError('Informe a senha de acesso (mínimo 4 caracteres).');
                         return;
                       }
-                      const ok = await onSignInVendor(vendorLoginInput, vendorPassInput);
+                      const ok = await onSignInVendor(vendorPassInput);
                       if (ok) {
                         setVendorPassInput('');
                         setLicenseOpen(false);
@@ -1516,37 +1527,17 @@ export function MenuView({
                     className="flex flex-col gap-gutter-sm"
                   >
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Entre usando apenas o login e a senha do vendedor definidos pelo administrador (sem precisar de método de e-mail).
+                      {vendorPasswordConfigured
+                        ? 'O acesso ao Painel do Vendedor é feito somente com a senha criada pelo Administrador.'
+                        : 'O acesso ao Painel do Vendedor só funciona com a senha criada pelo Administrador. Entre na aba Administrador para definir.'}
                     </p>
-
-                    <div className="flex flex-col gap-gutter-xs">
-                      <label
-                        htmlFor="vendor-login-input"
-                        className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                      >
-                        Login do vendedor
-                      </label>
-                      <input
-                        id="vendor-login-input"
-                        type="text"
-                        autoComplete="username"
-                        maxLength={120}
-                        value={vendorLoginInput}
-                        onChange={(e) => {
-                          setVendorLoginInput(e.target.value);
-                          if (localLoginError) setLocalLoginError('');
-                        }}
-                        placeholder="Ex: Raquel"
-                        className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
-                      />
-                    </div>
 
                     <div className="flex flex-col gap-gutter-xs">
                       <label
                         htmlFor="vendor-password-input"
                         className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                       >
-                        Senha
+                        Senha do Painel do Vendedor
                       </label>
                       <div className="relative">
                         <input
@@ -1554,13 +1545,14 @@ export function MenuView({
                           type={showVendorPass ? 'text' : 'password'}
                           autoComplete="current-password"
                           maxLength={64}
+                          disabled={!vendorPasswordConfigured}
                           value={vendorPassInput}
                           onChange={(e) => {
                             setVendorPassInput(e.target.value);
                             if (localLoginError) setLocalLoginError('');
                           }}
-                          placeholder="Digite sua senha"
-                          className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                          placeholder="Digite a senha criada pelo administrador"
+                          className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none disabled:opacity-50"
                         />
                         <button
                           type="button"
@@ -1583,14 +1575,14 @@ export function MenuView({
 
                     <button
                       type="submit"
-                      disabled={authLoading}
+                      disabled={authLoading || !vendorPasswordConfigured}
                       className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-95 disabled:opacity-50"
                     >
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                         storefront
                       </span>
                       <span>
-                        {authLoading ? 'Entrando...' : 'Entrar na Área do Vendedor'}
+                        {authLoading ? 'Validando...' : 'Entrar no Painel do Vendedor'}
                       </span>
                     </button>
                   </form>
