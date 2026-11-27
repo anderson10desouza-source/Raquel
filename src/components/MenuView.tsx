@@ -1545,12 +1545,6 @@ export function MenuView({
                     onSubmit={async (e) => {
                       e.preventDefault();
                       setLocalLoginError('');
-                      if (!vendorPasswordConfigured) {
-                        setLocalLoginError(
-                          'A senha do painel ainda não foi criada pelo Administrador.',
-                        );
-                        return;
-                      }
                       if (vendorPassInput.length < 4) {
                         setLocalLoginError('Informe a senha de acesso (mínimo 4 caracteres).');
                         return;
@@ -1564,9 +1558,7 @@ export function MenuView({
                     className="flex flex-col gap-gutter-sm"
                   >
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {vendorPasswordConfigured
-                        ? 'O acesso ao Painel do Vendedor é feito somente com a senha criada pelo Administrador.'
-                        : 'O acesso ao Painel do Vendedor só funciona com a senha criada pelo Administrador. Entre na aba Administrador para definir.'}
+                      O acesso ao Painel do Vendedor é feito somente com a senha definida pelo Administrador.
                     </p>
 
                     <div className="flex flex-col gap-gutter-xs">
@@ -1582,14 +1574,13 @@ export function MenuView({
                           type={showVendorPass ? 'text' : 'password'}
                           autoComplete="current-password"
                           maxLength={64}
-                          disabled={!vendorPasswordConfigured}
                           value={vendorPassInput}
                           onChange={(e) => {
                             setVendorPassInput(e.target.value);
                             if (localLoginError) setLocalLoginError('');
                           }}
-                          placeholder="Digite a senha criada pelo administrador"
-                          className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none disabled:opacity-50"
+                          placeholder="Digite a senha do vendedor"
+                          className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                         />
                         <button
                           type="button"
@@ -1612,7 +1603,7 @@ export function MenuView({
 
                     <button
                       type="submit"
-                      disabled={authLoading || !vendorPasswordConfigured}
+                      disabled={authLoading}
                       className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-95 disabled:opacity-50"
                     >
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -1745,12 +1736,6 @@ export function MenuView({
                             onSubmit={async (e) => {
                               e.preventDefault();
                               setLocalLoginError('');
-                              if (!adminPasswordConfigured) {
-                                setLocalLoginError(
-                                  'Configure ADMIN_PANEL_PASSWORD nos Secrets do projeto ou entre pela aba E-mail Supabase.',
-                                );
-                                return;
-                              }
                               if (adminOnlyPassInput.length < 4) {
                                 setLocalLoginError('Informe a senha do Administrador.');
                                 return;
@@ -1763,11 +1748,6 @@ export function MenuView({
                             }}
                             className="flex flex-col gap-gutter-sm"
                           >
-                            {!adminPasswordConfigured && (
-                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                                Para entrar apenas com senha, defina <code className="font-mono">ADMIN_PANEL_PASSWORD</code> nos Secrets do AI Studio ou crie uma senha após entrar via <strong className="font-semibold">E-mail Supabase</strong>.
-                              </p>
-                            )}
                             <div className="flex flex-col gap-gutter-xs">
                               <label
                                 htmlFor="admin-only-password-input"
@@ -1781,14 +1761,13 @@ export function MenuView({
                                   type={showAdminOnlyPass ? 'text' : 'password'}
                                   autoComplete="current-password"
                                   maxLength={72}
-                                  disabled={!adminPasswordConfigured}
                                   value={adminOnlyPassInput}
                                   onChange={(e) => {
                                     setAdminOnlyPassInput(e.target.value);
                                     if (localLoginError) setLocalLoginError('');
                                   }}
                                   placeholder="Digite a senha do administrador"
-                                  className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none disabled:opacity-50"
+                                  className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                                 />
                                 <button
                                   type="button"
@@ -1814,7 +1793,7 @@ export function MenuView({
 
                             <button
                               type="submit"
-                              disabled={authLoading || !adminPasswordConfigured}
+                              disabled={authLoading}
                               className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-95 disabled:opacity-50"
                             >
                               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">

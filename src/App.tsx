@@ -243,14 +243,23 @@ export default function App() {
     }
   }, [apiFetch]);
 
-  // Initial load & polling for public store status
+  // Initial load & polling for public store and auth configuration status
   useEffect(() => {
     void refreshAuthStatus();
     void refreshPublicStore();
     const timer = window.setInterval(() => {
+      void refreshAuthStatus();
       void refreshPublicStore();
     }, 5000);
-    return () => window.clearInterval(timer);
+    const onFocus = () => {
+      void refreshAuthStatus();
+      void refreshPublicStore();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [refreshAuthStatus, refreshPublicStore]);
 
   // Restore Supabase Auth Admin/Staff session on page load or recovery callback
