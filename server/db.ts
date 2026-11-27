@@ -144,6 +144,7 @@ const memoryStore = {
   revenueTodayBase: 0,
   orders: [...INITIAL_ORDERS],
   vendorPasswordHash: '' as string,
+  adminPasswordHash: '' as string,
   staffRoles: [] as StaffRoleEntry[],
 };
 
@@ -750,6 +751,73 @@ export async function saveVendorPasswordHash(password: string): Promise<void> {
   }
 }
 
+export async function clearVendorStoredHash(): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    memoryStore.vendorPasswordHash = '';
+    return;
+  }
+  const { error } = await supabase.from('vendor_access').delete().eq('id', 'vendor_panel');
+  if (error) {
+    if (isMissingTableError(error)) {
+      supabaseTablesMissing = true;
+      memoryStore.vendorPasswordHash = '';
+      return;
+    }
+    throw mapSupabaseError(error, 'vendor_access');
+  }
+}
+
+export async function getAdminStoredHash(): Promise<string | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return memoryStore.adminPasswordHash || null;
+  }
+
+  const { data, error } = await supabase
+    .from('vendor_access')
+    .select('password_hash')
+    .eq('id', 'admin_panel')
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingTableError(error)) {
+      supabaseTablesMissing = true;
+      return memoryStore.adminPasswordHash || null;
+    }
+    throw mapSupabaseError(error, 'vendor_access');
+  }
+
+  return (data as { password_hash?: string } | null)?.password_hash || null;
+}
+
+export async function saveAdminPasswordHash(password: string): Promise<void> {
+  const hash = hashPasswordScrypt(password);
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    memoryStore.adminPasswordHash = hash;
+    return;
+  }
+
+  const { error } = await supabase.from('vendor_access').upsert(
+    {
+      id: 'admin_panel',
+      password_hash: hash,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' },
+  );
+
+  if (error) {
+    if (isMissingTableError(error)) {
+      supabaseTablesMissing = true;
+      memoryStore.adminPasswordHash = hash;
+      return;
+    }
+    throw mapSupabaseError(error, 'vendor_access');
+  }
+}
+
 export async function listStaffRoles(): Promise<StaffRoleEntry[]> {
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -882,3 +950,77 @@ export async function deleteStaffRole(email: string): Promise<void> {
     throw mapSupabaseError(error, 'staff_roles');
   }
 }
+
+export function getSupabasePublicConfig(): {
+  supabaseUrl: string;
+  supabasePublishableKey: string;
+} {
+  const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
+  const supabasePublishableKey = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+  if (!supabaseUrl.startsWith('https://') || !supabasePublishableKey) {
+    return { supabaseUrl: '', supabasePublishableKey: '' };
+  }
+  return { supabaseUrl, supabasePublishableKey };
+}
+
+let cachedJwks: { keys: unknown[] } | null = null;
+let cachedJwksUrl = '';
+let cachedJwksFetchedAt = 0;
+
+async function fetchConfiguredJwks(): Promise<{ keys: unknown[] } | undefined> {
+  const jwksUrl = (process.env.SUPABASE_JWKS_URL || '').trim();
+  if (!jwksUrl.startsWith('https://')) return undefined;
+  const now = Date.now();
+  if (cachedJwks && cachedJwksUrl === jwksUrl && now - cachedJwksFetchedAt < 10 * 60 * 1000) {
+    return cachedJwks;
+  }
+  const response = await fetch(jwksUrl);
+  if (!response.ok) return undefined;
+  const json = (await response.json()) as { keys?: unknown[] };
+  if (!json || !Array.isArray(json.keys)) return undefined;
+  cachedJwks = { keys: json.keys };
+  cachedJwksUrl = jwksUrl;
+  cachedJwksFetchedAt = now;
+  return cachedJwks;
+}
+
+export async function verifySupabaseAccessToken(accessToken: string): Promise<{
+  email: string;
+  emailVerified: boolean;
+  name: string;
+}> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error('Supabase não configurado no servidor.');
+  }
+
+  const jwks = await fetchConfiguredJwks().catch(() => undefined);
+  if (jwks) {
+    const { error: claimsError } = await supabase.auth.getClaims(accessToken, {
+      jwks: jwks as { keys: [] },
+    });
+    if (claimsError) {
+      throw new Error('Token Supabase inválido ou expirado.');
+    }
+  }
+
+  const { data, error } = await supabase.auth.getUser(accessToken);
+  if (error || !data?.user) {
+    throw new Error('Token Supabase inválido ou expirado.');
+  }
+  const user = data.user;
+  const email = (user.email || '').trim().toLowerCase();
+  const emailVerified = Boolean(user.email_confirmed_at || user.confirmed_at);
+  const metaName =
+    typeof user.user_metadata?.full_name === 'string'
+      ? user.user_metadata.full_name
+      : typeof user.user_metadata?.name === 'string'
+        ? user.user_metadata.name
+        : '';
+  return {
+    email,
+    emailVerified,
+    name: metaName.trim() || email,
+  };
+}
+

@@ -4,16 +4,16 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth as getAdminAuth } from 'firebase-admin/auth';
-import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
 import {
   advanceOrderStatus,
+  clearVendorStoredHash,
   createOrder,
   deleteStaffRole,
   findStaffRoleByEmail,
+  getAdminStoredHash,
   getPrivateStoreState,
   getPublicStoreState,
+  getSupabasePublicConfig,
   getVendorStoredHash,
   isSupabaseConfigured,
   isSupabaseTablesReady,
@@ -21,12 +21,14 @@ import {
   listStaffRoles,
   resetStoreMetricsAndOrders,
   saveAdminLicense,
+  saveAdminPasswordHash,
   saveVendorPasswordHash,
   timingSafeStringMatch,
   unlockStoreWithKey,
   updatePublicStoreState,
   upsertStaffRole,
   verifyPasswordScrypt,
+  verifySupabaseAccessToken,
 } from './server/db.ts';
 import { ADMIN_EMAIL, type UserRole } from './src/data/menuData.ts';
 
@@ -37,13 +39,6 @@ const ROOT_ADMIN_EMAIL = ADMIN_EMAIL.toLowerCase();
 const SESSION_SECRET =
   (process.env.SESSION_SECRET || '').trim() || crypto.randomBytes(32).toString('hex');
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-
-if (!getApps().length) {
-  initializeApp({
-    projectId: firebaseConfig.projectId,
-  });
-}
-const adminAuth = getAdminAuth();
 
 interface SessionPayload {
   role: 'vendedor' | 'administrador';
@@ -130,15 +125,22 @@ async function startServer() {
   app.get('/api/auth/status', async (_req: Request, res: Response) => {
     try {
       const envPass = (process.env.VENDOR_PANEL_PASSWORD || '').trim();
-      const [storedHash, supabaseTablesReady] = await Promise.all([
+      const envAdminPass = (process.env.ADMIN_PANEL_PASSWORD || '').trim();
+      const [storedHash, storedAdminHash, supabaseTablesReady] = await Promise.all([
         getVendorStoredHash(),
+        getAdminStoredHash(),
         isSupabaseTablesReady(),
       ]);
+      const publicConfig = getSupabasePublicConfig();
       res.json({
         supabaseConfigured: isSupabaseConfigured(),
         supabaseTablesReady,
+        supabaseUrl: publicConfig.supabaseUrl,
+        supabasePublishableKey: publicConfig.supabasePublishableKey,
         adminVendorPasswordSet: Boolean(storedHash),
         vendorPasswordConfigured: Boolean(storedHash || envPass),
+        adminPasswordSetInDb: Boolean(storedAdminHash),
+        adminPasswordConfigured: Boolean(storedAdminHash || envAdminPass),
       });
     } catch (error) {
       res.status(500).json({
@@ -203,24 +205,27 @@ async function startServer() {
     }
   });
 
-  // Admin / authorized Google staff login verified via Firebase ID token
-  app.post('/api/auth/admin-google', async (req: Request, res: Response) => {
+  // Admin / authorized staff login verified via Supabase Auth JWT
+  app.post('/api/auth/admin-supabase', async (req: Request, res: Response) => {
     try {
-      const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
-      if (!idToken) {
-        res.status(400).json({ error: 'Token Google ausente.' });
+      const accessToken =
+        typeof req.body?.accessToken === 'string' ? req.body.accessToken.trim() : '';
+      if (!accessToken) {
+        res.status(400).json({ error: 'Token de sessão Supabase ausente.' });
         return;
       }
 
-      const decoded = await adminAuth.verifyIdToken(idToken);
-      const emailLower = (decoded.email || '').toLowerCase();
-      if (!emailLower || !decoded.email_verified) {
-        res.status(401).json({ error: 'Conta Google não verificada.' });
+      const verified = await verifySupabaseAccessToken(accessToken);
+      const emailLower = verified.email;
+      if (!emailLower || !verified.emailVerified) {
+        res.status(401).json({
+          error: 'E-mail ainda não confirmado no Supabase. Verifique sua caixa de entrada.',
+        });
         return;
       }
 
       let role: 'vendedor' | 'administrador' | null = null;
-      let displayName = decoded.name || emailLower;
+      let displayName = verified.name || emailLower;
 
       if (emailLower === ROOT_ADMIN_EMAIL) {
         role = 'administrador';
@@ -234,7 +239,7 @@ async function startServer() {
 
       if (!role) {
         res.status(403).json({
-          error: 'Esta conta Google não está autorizada como equipe.',
+          error: 'Esta conta não está autorizada como equipe.',
         });
         return;
       }
@@ -252,7 +257,56 @@ async function startServer() {
         email: emailLower,
       });
     } catch {
-      res.status(401).json({ error: 'Não foi possível validar o login Google no servidor.' });
+      res.status(401).json({ error: 'Não foi possível validar o login Supabase no servidor.' });
+    }
+  });
+
+  // Admin password login (Admin-saved scrypt hash takes priority over ADMIN_PANEL_PASSWORD env var)
+  app.post('/api/auth/admin-login', async (req: Request, res: Response) => {
+    try {
+      const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+      if (!password || password.length > 72) {
+        res.status(400).json({ error: 'Informe a senha do Administrador.' });
+        return;
+      }
+
+      const storedHash = await getAdminStoredHash();
+      const envAdminPass = (process.env.ADMIN_PANEL_PASSWORD || '').trim();
+      let valid = false;
+
+      if (storedHash) {
+        valid = verifyPasswordScrypt(password, storedHash);
+      } else if (envAdminPass) {
+        valid = timingSafeStringMatch(password, envAdminPass);
+      } else {
+        res.status(409).json({
+          error:
+            'Senha do Administrador ainda não configurada. Entre com seu e-mail Supabase ou configure ADMIN_PANEL_PASSWORD nos Secrets.',
+        });
+        return;
+      }
+
+      if (!valid) {
+        res.status(401).json({ error: 'Senha do Administrador incorreta.' });
+        return;
+      }
+
+      const token = signSessionToken({
+        role: 'administrador',
+        name: 'Administrador',
+        identifier: ROOT_ADMIN_EMAIL,
+      });
+
+      res.json({
+        token,
+        role: 'administrador' as UserRole,
+        name: 'Administrador',
+        email: ROOT_ADMIN_EMAIL,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Erro ao validar senha do Administrador.',
+      });
     }
   });
 
@@ -269,6 +323,36 @@ async function startServer() {
     } catch (error) {
       res.status(500).json({
         error: error instanceof Error ? error.message : 'Erro ao atualizar senha do vendedor.',
+      });
+    }
+  });
+
+  // Admin-only: clear custom vendor password override so VENDOR_PANEL_PASSWORD env secret applies
+  app.delete('/api/auth/vendor-password', requireAdmin, async (_req: AuthedRequest, res: Response) => {
+    try {
+      await clearVendorStoredHash();
+      const envPass = (process.env.VENDOR_PANEL_PASSWORD || '').trim();
+      res.json({ ok: true, vendorPasswordConfigured: Boolean(envPass) });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Erro ao restaurar senha do vendedor.',
+      });
+    }
+  });
+
+  // Admin-only: create or update admin password hash stored in Supabase
+  app.post('/api/auth/admin-password', requireAdmin, async (req: AuthedRequest, res: Response) => {
+    try {
+      const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+      if (password.length < 4 || password.length > 72) {
+        res.status(400).json({ error: 'A senha do Administrador deve ter entre 4 e 72 caracteres.' });
+        return;
+      }
+      await saveAdminPasswordHash(password);
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Erro ao atualizar senha do Administrador.',
       });
     }
   });
@@ -429,7 +513,7 @@ async function startServer() {
       const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
       const role = req.body?.role === 'administrador' ? 'administrador' : 'vendedor';
       if (!email || !email.includes('@') || !name) {
-        res.status(400).json({ error: 'Informe nome e e-mail Google válidos.' });
+        res.status(400).json({ error: 'Informe nome e e-mail válidos.' });
         return;
       }
       await upsertStaffRole({ email, login: email, name, role });

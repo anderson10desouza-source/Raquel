@@ -9,8 +9,8 @@ import {
   type MenuCategory,
   type MenuItem,
   type PaymentMethod,
+  type UserRole,
 } from '../data/menuData';
-import type { UserRole } from '../firebase';
 import { FoodImage } from './FoodImage';
 
 function getPhoneDigits(value: string): string {
@@ -51,8 +51,15 @@ interface MenuViewProps {
   userEmail: string | null;
   authLoading: boolean;
   authError: string;
+  adminNotice: string;
+  passwordRecoveryMode: boolean;
   vendorPasswordConfigured: boolean;
-  onSignInAdmin: () => Promise<void>;
+  adminPasswordConfigured: boolean;
+  onSignInAdmin: (email: string, password: string) => Promise<boolean>;
+  onSignInAdminPassword: (password: string) => Promise<boolean>;
+  onSignUpAdmin: (email: string, password: string) => Promise<boolean>;
+  onResetAdminPassword: (email: string) => Promise<void>;
+  onCompletePasswordRecovery: (newPassword: string) => Promise<boolean>;
   onSignInVendor: (password: string) => Promise<boolean>;
   onSignOut: () => Promise<void>;
   onOpenVendorPanel: (tab?: 'orders' | 'team') => void;
@@ -72,8 +79,15 @@ export function MenuView({
   userEmail,
   authLoading,
   authError,
+  adminNotice,
+  passwordRecoveryMode,
   vendorPasswordConfigured,
+  adminPasswordConfigured,
   onSignInAdmin,
+  onSignInAdminPassword,
+  onSignUpAdmin,
+  onResetAdminPassword,
+  onCompletePasswordRecovery,
   onSignInVendor,
   onSignOut,
   onOpenVendorPanel,
@@ -122,6 +136,22 @@ export function MenuView({
   const [accessMode, setAccessMode] = useState<'vendedor' | 'admin'>('vendedor');
   const [vendorPassInput, setVendorPassInput] = useState('');
   const [showVendorPass, setShowVendorPass] = useState(false);
+  const [adminAuthAction, setAdminAuthAction] = useState<'signin' | 'signup' | 'reset'>('signin');
+  const [adminLoginMethod, setAdminLoginMethod] = useState<'password' | 'supabase'>(
+    adminPasswordConfigured ? 'password' : 'supabase',
+  );
+  const [adminOnlyPassInput, setAdminOnlyPassInput] = useState('');
+  const [showAdminOnlyPass, setShowAdminOnlyPass] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState('');
+  const [adminPassInput, setAdminPassInput] = useState('');
+  const [newRecoveryPassInput, setNewRecoveryPassInput] = useState('');
+  const [showAdminPass, setShowAdminPass] = useState(false);
+
+  useEffect(() => {
+    if (adminPasswordConfigured) {
+      setAdminLoginMethod('password');
+    }
+  }, [adminPasswordConfigured]);
   const [localLoginError, setLocalLoginError] = useState('');
   const [licenseInput, setLicenseInput] = useState('');
   const [adminDateInput, setAdminDateInput] = useState(
@@ -134,6 +164,13 @@ export function MenuView({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (passwordRecoveryMode) {
+      setLicenseOpen(true);
+      setAccessMode('admin');
+    }
+  }, [passwordRecoveryMode]);
 
   const isStaff = userRole === 'vendedor' || userRole === 'administrador';
   const isAdmin = userRole === 'administrador';
@@ -1589,7 +1626,7 @@ export function MenuView({
                 ) : (
                   <div className="flex flex-col gap-gutter-md">
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Área de acesso exclusiva do Administrador para gerenciar logins, senhas de vendedores e vencimento da licença.
+                      Área de acesso exclusiva do Administrador via Supabase para gerenciar logins, senhas de vendedores e vencimento da licença.
                     </p>
 
                     {userEmail && (
@@ -1603,45 +1640,371 @@ export function MenuView({
                       </div>
                     )}
 
-                    {authError && (
-                      <p className="font-body text-body-sm text-light-error dark:text-dark-error">
-                        {authError}
-                      </p>
-                    )}
-
-                    {userEmail ? (
-                      <div className="grid grid-cols-2 gap-gutter-sm">
+                    {passwordRecoveryMode ? (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          setLocalLoginError('');
+                          if (newRecoveryPassInput.length < 6) {
+                            setLocalLoginError('A nova senha deve ter pelo menos 6 caracteres.');
+                            return;
+                          }
+                          const ok = await onCompletePasswordRecovery(newRecoveryPassInput);
+                          if (ok) {
+                            setNewRecoveryPassInput('');
+                            setLicenseOpen(false);
+                          }
+                        }}
+                        className="flex flex-col gap-gutter-sm"
+                      >
+                        <div className="flex flex-col gap-gutter-xs">
+                          <label
+                            htmlFor="admin-recovery-pass"
+                            className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                          >
+                            Nova senha do Administrador
+                          </label>
+                          <input
+                            id="admin-recovery-pass"
+                            type="password"
+                            autoComplete="new-password"
+                            maxLength={72}
+                            value={newRecoveryPassInput}
+                            onChange={(e) => {
+                              setNewRecoveryPassInput(e.target.value);
+                              if (localLoginError) setLocalLoginError('');
+                            }}
+                            placeholder="Mínimo 6 caracteres"
+                            className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                          />
+                        </div>
+                        {(localLoginError || authError) && (
+                          <p className="font-body text-body-sm text-light-error dark:text-dark-error">
+                            {localLoginError || authError}
+                          </p>
+                        )}
                         <button
-                          type="button"
+                          type="submit"
                           disabled={authLoading}
-                          onClick={() => void onSignInAdmin()}
-                          className="rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-sm cursor-pointer disabled:opacity-50"
+                          className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg cursor-pointer hover:opacity-95 disabled:opacity-50"
                         >
-                          Trocar conta
+                          {authLoading ? 'Salvando...' : 'Salvar nova senha'}
                         </button>
+                      </form>
+                    ) : userEmail ? (
+                      <div className="flex flex-col gap-gutter-sm">
+                        {(localLoginError || authError) && (
+                          <p className="font-body text-body-sm text-light-error dark:text-dark-error">
+                            {localLoginError || authError}
+                          </p>
+                        )}
                         <button
                           type="button"
                           disabled={authLoading}
                           onClick={() => void onSignOut()}
-                          className="rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface py-2.5 font-label text-label-sm cursor-pointer"
+                          className="w-full rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface py-2.5 font-label text-label-sm cursor-pointer"
                         >
-                          Sair
+                          Sair e tentar outra conta
                         </button>
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={authLoading}
-                        onClick={() => void onSignInAdmin()}
-                        className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-95 disabled:opacity-50"
-                      >
-                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                          admin_panel_settings
-                        </span>
-                        <span>
-                          {authLoading ? 'Verificando...' : 'Entrar como Administrador (Google)'}
-                        </span>
-                      </button>
+                      <div className="flex flex-col gap-gutter-sm">
+                        <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminLoginMethod('password');
+                              setLocalLoginError('');
+                            }}
+                            className={`rounded-full py-1.5 font-label text-label-sm cursor-pointer transition-colors ${
+                              adminLoginMethod === 'password'
+                                ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                            }`}
+                          >
+                            Senha do Admin
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminLoginMethod('supabase');
+                              setLocalLoginError('');
+                            }}
+                            className={`rounded-full py-1.5 font-label text-label-sm cursor-pointer transition-colors ${
+                              adminLoginMethod === 'supabase'
+                                ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                            }`}
+                          >
+                            E-mail Supabase
+                          </button>
+                        </div>
+
+                        {adminLoginMethod === 'password' ? (
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              setLocalLoginError('');
+                              if (!adminPasswordConfigured) {
+                                setLocalLoginError(
+                                  'Configure ADMIN_PANEL_PASSWORD nos Secrets do projeto ou entre pela aba E-mail Supabase.',
+                                );
+                                return;
+                              }
+                              if (adminOnlyPassInput.length < 4) {
+                                setLocalLoginError('Informe a senha do Administrador.');
+                                return;
+                              }
+                              const ok = await onSignInAdminPassword(adminOnlyPassInput);
+                              if (ok) {
+                                setAdminOnlyPassInput('');
+                                setLicenseOpen(false);
+                              }
+                            }}
+                            className="flex flex-col gap-gutter-sm"
+                          >
+                            {!adminPasswordConfigured && (
+                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                                Para entrar apenas com senha, defina <code className="font-mono">ADMIN_PANEL_PASSWORD</code> nos Secrets do AI Studio ou crie uma senha após entrar via <strong className="font-semibold">E-mail Supabase</strong>.
+                              </p>
+                            )}
+                            <div className="flex flex-col gap-gutter-xs">
+                              <label
+                                htmlFor="admin-only-password-input"
+                                className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                              >
+                                Senha do Administrador
+                              </label>
+                              <div className="relative">
+                                <input
+                                  id="admin-only-password-input"
+                                  type={showAdminOnlyPass ? 'text' : 'password'}
+                                  autoComplete="current-password"
+                                  maxLength={72}
+                                  disabled={!adminPasswordConfigured}
+                                  value={adminOnlyPassInput}
+                                  onChange={(e) => {
+                                    setAdminOnlyPassInput(e.target.value);
+                                    if (localLoginError) setLocalLoginError('');
+                                  }}
+                                  placeholder="Digite a senha do administrador"
+                                  className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none disabled:opacity-50"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAdminOnlyPass((v) => !v)}
+                                  aria-label={showAdminOnlyPass ? 'Ocultar senha' : 'Mostrar senha'}
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+                                >
+                                  <span
+                                    className="material-symbols-outlined text-[18px]"
+                                    aria-hidden="true"
+                                  >
+                                    {showAdminOnlyPass ? 'visibility_off' : 'visibility'}
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+
+                            {(localLoginError || authError) && (
+                              <p className="font-body text-body-sm text-light-error dark:text-dark-error">
+                                {localLoginError || authError}
+                              </p>
+                            )}
+
+                            <button
+                              type="submit"
+                              disabled={authLoading || !adminPasswordConfigured}
+                              className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-95 disabled:opacity-50"
+                            >
+                              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                                admin_panel_settings
+                              </span>
+                              <span>
+                                {authLoading ? 'Verificando...' : 'Entrar como Administrador'}
+                              </span>
+                            </button>
+                          </form>
+                        ) : (
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              setLocalLoginError('');
+                              const cleanEmail = adminEmailInput.trim().toLowerCase();
+                              if (!cleanEmail || !cleanEmail.includes('@')) {
+                                setLocalLoginError('Informe o e-mail do administrador.');
+                                return;
+                              }
+                              if (adminAuthAction === 'reset') {
+                                await onResetAdminPassword(cleanEmail);
+                                return;
+                              }
+                              if (adminPassInput.length < 6) {
+                                setLocalLoginError('A senha deve ter pelo menos 6 caracteres.');
+                                return;
+                              }
+                              if (adminAuthAction === 'signup') {
+                                const ok = await onSignUpAdmin(cleanEmail, adminPassInput);
+                                if (ok) {
+                                  setAdminPassInput('');
+                                  setLicenseOpen(false);
+                                }
+                                return;
+                              }
+                              const ok = await onSignInAdmin(cleanEmail, adminPassInput);
+                              if (ok) {
+                                setAdminPassInput('');
+                                setLicenseOpen(false);
+                              }
+                            }}
+                            className="flex flex-col gap-gutter-sm"
+                          >
+                            <div className="flex items-center gap-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant pb-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAdminAuthAction('signin');
+                                  setLocalLoginError('');
+                                }}
+                                className={`font-label text-label-sm cursor-pointer transition-colors ${
+                                  adminAuthAction === 'signin'
+                                    ? 'text-accent'
+                                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                                }`}
+                              >
+                                Entrar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAdminAuthAction('signup');
+                                  setLocalLoginError('');
+                                }}
+                                className={`font-label text-label-sm cursor-pointer transition-colors ${
+                                  adminAuthAction === 'signup'
+                                    ? 'text-accent'
+                                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                                }`}
+                              >
+                                Primeiro acesso
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAdminAuthAction('reset');
+                                  setLocalLoginError('');
+                                }}
+                                className={`font-label text-label-sm cursor-pointer transition-colors ${
+                                  adminAuthAction === 'reset'
+                                    ? 'text-accent'
+                                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                                }`}
+                              >
+                                Esqueci a senha
+                              </button>
+                            </div>
+
+                            <div className="flex flex-col gap-gutter-xs">
+                              <label
+                                htmlFor="admin-email-input"
+                                className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                              >
+                                E-mail do Administrador
+                              </label>
+                              <input
+                                id="admin-email-input"
+                                type="email"
+                                autoComplete="email"
+                                maxLength={160}
+                                value={adminEmailInput}
+                                onChange={(e) => {
+                                  setAdminEmailInput(e.target.value);
+                                  if (localLoginError) setLocalLoginError('');
+                                }}
+                                placeholder="seu-email@exemplo.com"
+                                className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                              />
+                            </div>
+
+                            {adminAuthAction !== 'reset' && (
+                              <div className="flex flex-col gap-gutter-xs">
+                                <label
+                                  htmlFor="admin-password-input"
+                                  className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                                >
+                                  {adminAuthAction === 'signup'
+                                    ? 'Crie uma senha (mínimo 6 caracteres)'
+                                    : 'Senha'}
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="admin-password-input"
+                                    type={showAdminPass ? 'text' : 'password'}
+                                    autoComplete={
+                                      adminAuthAction === 'signup'
+                                        ? 'new-password'
+                                        : 'current-password'
+                                    }
+                                    maxLength={72}
+                                    value={adminPassInput}
+                                    onChange={(e) => {
+                                      setAdminPassInput(e.target.value);
+                                      if (localLoginError) setLocalLoginError('');
+                                    }}
+                                    placeholder="Digite sua senha"
+                                    className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowAdminPass((v) => !v)}
+                                    aria-label={showAdminPass ? 'Ocultar senha' : 'Mostrar senha'}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+                                  >
+                                    <span
+                                      className="material-symbols-outlined text-[18px]"
+                                      aria-hidden="true"
+                                    >
+                                      {showAdminPass ? 'visibility_off' : 'visibility'}
+                                    </span>
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {adminNotice && (
+                              <p className="font-body text-body-sm text-success">{adminNotice}</p>
+                            )}
+
+                            {(localLoginError || authError) && (
+                              <p className="font-body text-body-sm text-light-error dark:text-dark-error">
+                                {localLoginError || authError}
+                              </p>
+                            )}
+
+                            <button
+                              type="submit"
+                              disabled={authLoading}
+                              className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-95 disabled:opacity-50"
+                            >
+                              <span
+                                className="material-symbols-outlined text-[18px]"
+                                aria-hidden="true"
+                              >
+                                admin_panel_settings
+                              </span>
+                              <span>
+                                {authLoading
+                                  ? 'Verificando...'
+                                  : adminAuthAction === 'signup'
+                                    ? 'Criar acesso no Supabase'
+                                    : adminAuthAction === 'reset'
+                                      ? 'Enviar link de redefinição'
+                                      : 'Entrar como Administrador'}
+                              </span>
+                            </button>
+                          </form>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}

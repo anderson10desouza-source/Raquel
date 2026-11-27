@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { MenuView } from './components/MenuView';
 import { VendorView } from './components/VendorView';
 import {
@@ -16,7 +15,7 @@ import {
   type StaffRoleEntry,
   type UserRole,
 } from './data/menuData';
-import { auth, googleProvider } from './firebase';
+import { getBrowserSupabaseClient } from './supabaseClient';
 
 type ActiveScreen = 'menu' | 'vendor' | 'split';
 
@@ -93,8 +92,15 @@ export default function App() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [adminNotice, setAdminNotice] = useState('');
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
+  const [supabasePublicConfig, setSupabasePublicConfig] = useState<{
+    url: string;
+    publishableKey: string;
+  } | null>(null);
   const [vendorPasswordConfigured, setVendorPasswordConfigured] = useState(true);
   const [adminVendorPasswordSet, setAdminVendorPasswordSet] = useState(false);
+  const [adminPasswordConfigured, setAdminPasswordConfigured] = useState(false);
   const [supabaseNeedsSchema, setSupabaseNeedsSchema] = useState(false);
 
   // Public store state (synced from /api/store/public -> Supabase)
@@ -189,16 +195,34 @@ export default function App() {
       const status = await apiFetch<{
         supabaseConfigured: boolean;
         supabaseTablesReady: boolean;
+        supabaseUrl?: string;
+        supabasePublishableKey?: string;
         vendorPasswordConfigured: boolean;
         adminVendorPasswordSet: boolean;
+        adminPasswordConfigured?: boolean;
       }>('/api/auth/status', {}, null);
       setVendorPasswordConfigured(Boolean(status.vendorPasswordConfigured));
       setAdminVendorPasswordSet(Boolean(status.adminVendorPasswordSet));
+      setAdminPasswordConfigured(Boolean(status.adminPasswordConfigured));
       setSupabaseNeedsSchema(Boolean(status.supabaseConfigured && !status.supabaseTablesReady));
+      if (status.supabaseUrl && status.supabasePublishableKey) {
+        setSupabasePublicConfig({
+          url: status.supabaseUrl,
+          publishableKey: status.supabasePublishableKey,
+        });
+      }
     } catch {
       // Keep defaults on transient load failure
     }
   }, [apiFetch]);
+
+  const supabaseClient = useMemo(() => {
+    if (!supabasePublicConfig) return null;
+    return getBrowserSupabaseClient(
+      supabasePublicConfig.url,
+      supabasePublicConfig.publishableKey,
+    );
+  }, [supabasePublicConfig]);
 
   const refreshPublicStore = useCallback(async () => {
     try {
@@ -229,22 +253,22 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [refreshAuthStatus, refreshPublicStore]);
 
-  // Restore Firebase Google Admin session on page load ONLY if already signed in via Google
+  // Restore Supabase Auth Admin/Staff session on page load or recovery callback
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user || !user.email || !user.emailVerified) return;
-      if (authTokenRef.current) return;
+    if (!supabaseClient) return;
+
+    const exchangeSession = async (accessToken: string | undefined) => {
+      if (!accessToken || authTokenRef.current) return;
       try {
-        const idToken = await user.getIdToken();
         const data = await apiFetch<{
           token: string;
           role: 'vendedor' | 'administrador';
           email: string;
         }>(
-          '/api/auth/admin-google',
+          '/api/auth/admin-supabase',
           {
             method: 'POST',
-            body: JSON.stringify({ idToken }),
+            body: JSON.stringify({ accessToken }),
           },
           null,
         );
@@ -252,11 +276,30 @@ export default function App() {
         setUserRole(data.role);
         setUserEmail(data.email);
       } catch {
-        // Non-staff Google session stays as cliente
+        // Non-staff or unverified session stays as cliente
+      }
+    };
+
+    void supabaseClient.auth.getSession().then(({ data }) => {
+      void exchangeSession(data.session?.access_token);
+    });
+
+    const {
+      data: { subscription },
+    } = supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true);
+        return;
+      }
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        void exchangeSession(session?.access_token);
       }
     });
-    return () => unsubscribe();
-  }, [apiFetch]);
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [apiFetch, supabaseClient]);
 
   const processIncomingOrders = useCallback((list: Order[]) => {
     const safeList = Array.isArray(list) ? list : [];
@@ -372,35 +415,226 @@ export default function App() {
     [revenueTodayBase, orders],
   );
 
-  const handleSignInAdmin = async () => {
+  const translateSupabaseAuthError = (message: string): string => {
+    const lower = message.toLowerCase();
+    if (lower.includes('invalid login credentials')) {
+      return 'E-mail ou senha incorretos.';
+    }
+    if (lower.includes('email not confirmed')) {
+      return 'E-mail ainda não confirmado. Verifique o link enviado para sua caixa de entrada.';
+    }
+    if (lower.includes('user already registered')) {
+      return 'Este e-mail já possui conta no Supabase. Use "Entrar" ou recupere a senha.';
+    }
+    if (lower.includes('password should be at least')) {
+      return 'A senha deve ter pelo menos 6 caracteres.';
+    }
+    if (lower.includes('invalid format') || lower.includes('unable to validate email')) {
+      return 'Informe um endereço de e-mail válido.';
+    }
+    if (lower.includes('rate limit') || lower.includes('too many requests')) {
+      return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
+    }
+    return message || 'Não foi possível concluir o acesso pelo Supabase.';
+  };
+
+  const exchangeSupabaseAccessToken = async (accessToken: string): Promise<boolean> => {
+    const data = await apiFetch<{
+      token: string;
+      role: 'vendedor' | 'administrador';
+      email: string;
+    }>(
+      '/api/auth/admin-supabase',
+      {
+        method: 'POST',
+        body: JSON.stringify({ accessToken }),
+      },
+      null,
+    );
+    setAuthToken(data.token);
+    setUserRole(data.role);
+    setUserEmail(data.email);
+    setVendorTabRequest(data.role === 'administrador' ? 'team' : 'orders');
+    setScreen('vendor');
+    return true;
+  };
+
+  const handleSignInAdmin = async (email: string, password: string): Promise<boolean> => {
     setAuthError('');
+    setAdminNotice('');
+    if (!supabaseClient) {
+      setAuthError('Conexão Supabase Auth ainda não disponível. Recarregue a página.');
+      return false;
+    }
     setAuthLoading(true);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const idToken = await result.user.getIdToken();
-      const data = await apiFetch<{
-        token: string;
-        role: 'vendedor' | 'administrador';
-        email: string;
-      }>(
-        '/api/auth/admin-google',
-        {
-          method: 'POST',
-          body: JSON.stringify({ idToken }),
-        },
-        null,
-      );
-      setAuthToken(data.token);
-      setUserRole(data.role);
-      setUserEmail(data.email);
-      setVendorTabRequest(data.role === 'administrador' ? 'team' : 'orders');
-      setScreen('vendor');
+      const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error) {
+        setAuthError(translateSupabaseAuthError(error.message));
+        return false;
+      }
+      const accessToken = data.session?.access_token;
+      if (!accessToken) {
+        setAuthError('Sessão não retornada pelo Supabase. Verifique seu e-mail e tente novamente.');
+        return false;
+      }
+      try {
+        return await exchangeSupabaseAccessToken(accessToken);
+      } catch (serverErr) {
+        await supabaseClient.auth.signOut().catch(() => undefined);
+        throw serverErr;
+      }
     } catch (error) {
       setAuthError(
         error instanceof Error
           ? error.message
-          : 'Não foi possível concluir o login do administrador com o Google.',
+          : 'Não foi possível concluir o login do administrador.',
       );
+      return false;
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignUpAdmin = async (email: string, password: string): Promise<boolean> => {
+    setAuthError('');
+    setAdminNotice('');
+    if (!supabaseClient) {
+      setAuthError('Conexão Supabase Auth ainda não disponível. Recarregue a página.');
+      return false;
+    }
+    setAuthLoading(true);
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const { data, error } = await supabaseClient.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+        },
+      });
+      if (error) {
+        setAuthError(translateSupabaseAuthError(error.message));
+        return false;
+      }
+      if (data.session?.access_token) {
+        try {
+          return await exchangeSupabaseAccessToken(data.session.access_token);
+        } catch (serverErr) {
+          await supabaseClient.auth.signOut().catch(() => undefined);
+          throw serverErr;
+        }
+      }
+      setAdminNotice(
+        `Conta criada no Supabase! Enviamos um link de confirmação para ${cleanEmail}. Confirme na sua caixa de entrada e depois faça login.`,
+      );
+      return false;
+    } catch (error) {
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível criar a conta no Supabase.',
+      );
+      return false;
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResetAdminPassword = async (email: string): Promise<void> => {
+    setAuthError('');
+    setAdminNotice('');
+    if (!supabaseClient) {
+      setAuthError('Conexão Supabase Auth ainda não disponível. Recarregue a página.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+      });
+      if (error) {
+        setAuthError(translateSupabaseAuthError(error.message));
+        return;
+      }
+      setAdminNotice(
+        `Enviamos um link de redefinição de senha para ${cleanEmail}. Verifique sua caixa de entrada.`,
+      );
+    } catch (error) {
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível enviar o e-mail de redefinição.',
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleCompletePasswordRecovery = async (newPassword: string): Promise<boolean> => {
+    setAuthError('');
+    setAdminNotice('');
+    if (!supabaseClient) {
+      setAuthError('Conexão Supabase Auth ainda não disponível.');
+      return false;
+    }
+    setAuthLoading(true);
+    try {
+      const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+      if (error) {
+        setAuthError(translateSupabaseAuthError(error.message));
+        return false;
+      }
+      setPasswordRecoveryMode(false);
+      const { data } = await supabaseClient.auth.getSession();
+      if (data.session?.access_token) {
+        return await exchangeSupabaseAccessToken(data.session.access_token);
+      }
+      setAdminNotice('Senha atualizada com sucesso! Agora você já pode entrar.');
+      return false;
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : 'Não foi possível atualizar a senha.',
+      );
+      return false;
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignInAdminPassword = async (password: string): Promise<boolean> => {
+    setAuthError('');
+    setAdminNotice('');
+    setAuthLoading(true);
+    try {
+      const data = await apiFetch<{
+        token: string;
+        role: 'administrador';
+        email: string;
+      }>(
+        '/api/auth/admin-login',
+        {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        },
+        null,
+      );
+      setAuthToken(data.token);
+      setUserRole('administrador');
+      setUserEmail(data.email);
+      setVendorTabRequest('team');
+      setScreen('vendor');
+      return true;
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : 'Senha do Administrador incorreta.',
+      );
+      void refreshAuthStatus();
+      return false;
     } finally {
       setAuthLoading(false);
     }
@@ -408,6 +642,7 @@ export default function App() {
 
   const handleSignInVendor = async (password: string): Promise<boolean> => {
     setAuthError('');
+    setAdminNotice('');
     setAuthLoading(true);
     try {
       const data = await apiFetch<{
@@ -443,14 +678,16 @@ export default function App() {
     setAuthToken(null);
     setUserRole('cliente');
     setUserEmail(null);
+    setAdminNotice('');
+    setPasswordRecoveryMode(false);
     setVendorTabRequest('orders');
     setScreen('menu');
     try {
-      if (auth.currentUser) {
-        await signOut(auth);
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
       }
     } catch {
-      // Ignore Firebase sign-out errors
+      // Ignore Supabase sign-out errors
     }
   };
 
@@ -655,6 +892,25 @@ export default function App() {
     });
     setVendorPasswordConfigured(true);
     setAdminVendorPasswordSet(true);
+  };
+
+  const handleResetVendorPasswordOverride = async (): Promise<void> => {
+    if (userRole !== 'administrador') return;
+    const res = await apiFetch<{ ok: boolean; vendorPasswordConfigured: boolean }>(
+      '/api/auth/vendor-password',
+      { method: 'DELETE' },
+    );
+    setAdminVendorPasswordSet(false);
+    setVendorPasswordConfigured(Boolean(res.vendorPasswordConfigured));
+  };
+
+  const handleUpdateAdminPassword = async (password: string): Promise<void> => {
+    if (userRole !== 'administrador') return;
+    await apiFetch('/api/auth/admin-password', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+    setAdminPasswordConfigured(true);
   };
 
   const handleAddGoogleStaffAccess = async ({
@@ -890,8 +1146,15 @@ export default function App() {
           userEmail={userEmail}
           authLoading={authLoading}
           authError={authError}
+          adminNotice={adminNotice}
+          passwordRecoveryMode={passwordRecoveryMode}
           vendorPasswordConfigured={vendorPasswordConfigured}
+          adminPasswordConfigured={adminPasswordConfigured}
           onSignInAdmin={handleSignInAdmin}
+          onSignInAdminPassword={handleSignInAdminPassword}
+          onSignUpAdmin={handleSignUpAdmin}
+          onResetAdminPassword={handleResetAdminPassword}
+          onCompletePasswordRecovery={handleCompletePasswordRecovery}
           onSignInVendor={handleSignInVendor}
           onSignOut={handleSignOut}
           onOpenVendorPanel={(tab = 'orders') => {
@@ -924,6 +1187,8 @@ export default function App() {
           staffRoles={staffRoles}
           adminVendorPasswordSet={adminVendorPasswordSet}
           onUpdateVendorPassword={handleUpdateVendorPassword}
+          onResetVendorPasswordOverride={handleResetVendorPasswordOverride}
+          onUpdateAdminPassword={handleUpdateAdminPassword}
           onAddGoogleStaffAccess={handleAddGoogleStaffAccess}
           onRemoveStaffRole={handleRemoveStaffRole}
           soundEnabled={soundEnabled}
@@ -949,8 +1214,15 @@ export default function App() {
               userEmail={userEmail}
               authLoading={authLoading}
               authError={authError}
+              adminNotice={adminNotice}
+              passwordRecoveryMode={passwordRecoveryMode}
               vendorPasswordConfigured={vendorPasswordConfigured}
+              adminPasswordConfigured={adminPasswordConfigured}
               onSignInAdmin={handleSignInAdmin}
+              onSignInAdminPassword={handleSignInAdminPassword}
+              onSignUpAdmin={handleSignUpAdmin}
+              onResetAdminPassword={handleResetAdminPassword}
+              onCompletePasswordRecovery={handleCompletePasswordRecovery}
               onSignInVendor={handleSignInVendor}
               onSignOut={handleSignOut}
               onOpenVendorPanel={(tab = 'orders') => {
@@ -981,6 +1253,8 @@ export default function App() {
               staffRoles={staffRoles}
               adminVendorPasswordSet={adminVendorPasswordSet}
               onUpdateVendorPassword={handleUpdateVendorPassword}
+              onResetVendorPasswordOverride={handleResetVendorPasswordOverride}
+              onUpdateAdminPassword={handleUpdateAdminPassword}
               onAddGoogleStaffAccess={handleAddGoogleStaffAccess}
               onRemoveStaffRole={handleRemoveStaffRole}
               soundEnabled={soundEnabled}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ADMIN_EMAIL,
   CATEGORY_META,
   MENU_ITEMS,
   formatBRL,
@@ -8,8 +9,8 @@ import {
   type LicenseState,
   type Order,
   type StaffRoleEntry,
+  type UserRole,
 } from '../data/menuData';
-import { ADMIN_EMAIL, type UserRole } from '../firebase';
 
 function extractPhoneDigits(phone: string): string {
   return phone.replace(/\D/g, '');
@@ -55,6 +56,8 @@ interface VendorViewProps {
   staffRoles: StaffRoleEntry[];
   adminVendorPasswordSet: boolean;
   onUpdateVendorPassword: (password: string) => Promise<void>;
+  onResetVendorPasswordOverride: () => Promise<void>;
+  onUpdateAdminPassword: (password: string) => Promise<void>;
   onAddGoogleStaffAccess: (payload: {
     name: string;
     email: string;
@@ -88,6 +91,8 @@ export function VendorView({
   staffRoles,
   adminVendorPasswordSet,
   onUpdateVendorPassword,
+  onResetVendorPasswordOverride,
+  onUpdateAdminPassword,
   onAddGoogleStaffAccess,
   onRemoveStaffRole,
   soundEnabled = true,
@@ -148,6 +153,8 @@ export function VendorView({
   const [staffNameInput, setStaffNameInput] = useState('');
   const [staffPasswordInput, setStaffPasswordInput] = useState('');
   const [showStaffPass, setShowStaffPass] = useState(false);
+  const [adminOnlyNewPass, setAdminOnlyNewPass] = useState('');
+  const [showAdminOnlyNewPass, setShowAdminOnlyNewPass] = useState(false);
   const [staffEmailInput, setStaffEmailInput] = useState('');
   const [googleRoleSelect, setGoogleRoleSelect] = useState<'vendedor' | 'administrador'>('vendedor');
   const [staffFeedback, setStaffFeedback] = useState<{
@@ -322,6 +329,60 @@ export function VendorView({
     }
   };
 
+  const handleResetVendorPasswordClick = async () => {
+    setStaffFeedback(null);
+    setSavingStaff(true);
+    try {
+      await onResetVendorPasswordOverride();
+      setStaffFeedback({
+        type: 'success',
+        text: 'Senha personalizada removida. A senha padrão configurada nos Secrets voltou a valer.',
+      });
+    } catch (error) {
+      setStaffFeedback({
+        type: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível restaurar a senha padrão.',
+      });
+    } finally {
+      setSavingStaff(false);
+    }
+  };
+
+  const handleUpdateAdminPasswordClick = async () => {
+    const password = adminOnlyNewPass.trim();
+    if (password.length < 4) {
+      setStaffFeedback({
+        type: 'error',
+        text: 'A senha do Administrador deve ter pelo menos 4 caracteres.',
+      });
+      return;
+    }
+
+    setStaffFeedback(null);
+    setSavingStaff(true);
+    try {
+      await onUpdateAdminPassword(password);
+      setAdminOnlyNewPass('');
+      setStaffFeedback({
+        type: 'success',
+        text: 'Senha do Administrador atualizada no Supabase com sucesso!',
+      });
+    } catch (error) {
+      setStaffFeedback({
+        type: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível atualizar a senha do Administrador.',
+      });
+    } finally {
+      setSavingStaff(false);
+    }
+  };
+
   const handleCreateGoogleStaff = async () => {
     const email = staffEmailInput.trim().toLowerCase();
     const name = staffNameInput.trim();
@@ -330,7 +391,7 @@ export function VendorView({
       return;
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setStaffFeedback({ type: 'error', text: 'Informe um e-mail Google válido.' });
+      setStaffFeedback({ type: 'error', text: 'Informe um e-mail válido.' });
       return;
     }
     setStaffFeedback(null);
@@ -341,12 +402,12 @@ export function VendorView({
       setStaffNameInput('');
       setStaffFeedback({
         type: 'success',
-        text: `${googleRoleSelect === 'administrador' ? 'Administrador' : 'Vendedor (Google)'} ${email} autorizado.`,
+        text: `${googleRoleSelect === 'administrador' ? 'Administrador' : 'Vendedor'} ${email} autorizado.`,
       });
     } catch {
       setStaffFeedback({
         type: 'error',
-        text: 'Não foi possível salvar esta conta Google. Verifique as permissões.',
+        text: 'Não foi possível salvar esta conta. Verifique as permissões.',
       });
     } finally {
       setSavingStaff(false);
@@ -1237,7 +1298,7 @@ export function VendorView({
                     Área de Acesso • Somente Administrador
                   </h3>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Defina ou altere a senha exclusiva do Painel do Vendedor, ou autorize contas Google da equipe.
+                    Defina ou altere a senha exclusiva do Painel do Vendedor, ou autorize contas de e-mail da equipe no Supabase.
                   </p>
                 </div>
 
@@ -1268,7 +1329,7 @@ export function VendorView({
                         : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                     }`}
                   >
-                    Conta Google (Equipe)
+                    Equipe (Supabase)
                   </button>
                 </div>
 
@@ -1320,6 +1381,58 @@ export function VendorView({
                           {savingStaff ? 'Salvando...' : 'Salvar senha'}
                         </button>
                       </div>
+                      {adminVendorPasswordSet && (
+                        <div>
+                          <button
+                            type="button"
+                            disabled={savingStaff}
+                            onClick={() => void handleResetVendorPasswordClick()}
+                            className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant underline cursor-pointer disabled:opacity-50"
+                          >
+                            Restaurar senha configurada nos Secrets
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs">
+                      <label
+                        htmlFor="staff-admin-only-password"
+                        className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                      >
+                        Senha de acesso do Administrador (mínimo 4 caracteres)
+                      </label>
+                      <div className="flex items-center gap-gutter-sm">
+                        <div className="relative flex-1 min-w-0">
+                          <input
+                            id="staff-admin-only-password"
+                            type={showAdminOnlyNewPass ? 'text' : 'password'}
+                            maxLength={72}
+                            value={adminOnlyNewPass}
+                            onChange={(e) => setAdminOnlyNewPass(e.target.value)}
+                            placeholder="Definir ou alterar senha do administrador"
+                            className="w-full rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowAdminOnlyNewPass((v) => !v)}
+                            aria-label={showAdminOnlyNewPass ? 'Ocultar senha' : 'Mostrar senha'}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                              {showAdminOnlyNewPass ? 'visibility_off' : 'visibility'}
+                            </span>
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingStaff}
+                          onClick={() => void handleUpdateAdminPasswordClick()}
+                          className="shrink-0 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface px-gutter-lg py-gutter-sm font-label text-label-lg cursor-pointer disabled:opacity-50"
+                        >
+                          {savingStaff ? 'Salvando...' : 'Salvar Admin'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -1357,8 +1470,8 @@ export function VendorView({
                           }
                           className="w-full rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
                         >
-                          <option value="vendedor">Vendedor (Google)</option>
-                          <option value="administrador">Administrador (Google)</option>
+                          <option value="vendedor">Vendedor (E-mail)</option>
+                          <option value="administrador">Administrador (E-mail)</option>
                         </select>
                       </div>
                     </div>
@@ -1368,8 +1481,8 @@ export function VendorView({
                         maxLength={160}
                         value={staffEmailInput}
                         onChange={(e) => setStaffEmailInput(e.target.value)}
-                        placeholder="E-mail Google autorizado"
-                        aria-label="E-mail Google autorizado"
+                        placeholder="E-mail autorizado"
+                        aria-label="E-mail autorizado"
                         className="flex-1 min-w-0 rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
                       />
                       <button
@@ -1425,7 +1538,7 @@ export function VendorView({
                           {entry.name}
                         </p>
                         <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                          {entry.email} · {entry.role === 'vendedor' ? 'Vendedor (Google)' : 'Administrador (Google)'}
+                          {entry.email} · {entry.role === 'vendedor' ? 'Vendedor (E-mail)' : 'Administrador (E-mail)'}
                         </p>
                       </div>
                       <button
