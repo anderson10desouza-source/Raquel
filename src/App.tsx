@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MenuView } from './components/MenuView';
 import { VendorView } from './components/VendorView';
 import {
+  ADMIN_NAME,
   INITIAL_CART,
   INITIAL_LICENSE,
   INITIAL_PAUSED_IDS,
@@ -100,6 +101,8 @@ export default function App() {
   } | null>(null);
   const [vendorPasswordConfigured, setVendorPasswordConfigured] = useState(true);
   const [adminVendorPasswordSet, setAdminVendorPasswordSet] = useState(false);
+  const [licenseKeyInDb, setLicenseKeyInDb] = useState(false);
+  const [envLicenseKeyConfigured, setEnvLicenseKeyConfigured] = useState(false);
   const [adminPasswordConfigured, setAdminPasswordConfigured] = useState(false);
   const [supabaseNeedsSchema, setSupabaseNeedsSchema] = useState(false);
 
@@ -199,17 +202,24 @@ export default function App() {
         supabasePublishableKey?: string;
         vendorPasswordConfigured: boolean;
         adminVendorPasswordSet: boolean;
+        licenseKeyInDb?: boolean;
+        envLicenseKeyConfigured?: boolean;
         adminPasswordConfigured?: boolean;
       }>('/api/auth/status', {}, null);
       setVendorPasswordConfigured(Boolean(status.vendorPasswordConfigured));
       setAdminVendorPasswordSet(Boolean(status.adminVendorPasswordSet));
+      setLicenseKeyInDb(Boolean(status.licenseKeyInDb));
+      setEnvLicenseKeyConfigured(Boolean(status.envLicenseKeyConfigured));
       setAdminPasswordConfigured(Boolean(status.adminPasswordConfigured));
       setSupabaseNeedsSchema(Boolean(status.supabaseConfigured && !status.supabaseTablesReady));
       if (status.supabaseUrl && status.supabasePublishableKey) {
-        setSupabasePublicConfig({
-          url: status.supabaseUrl,
-          publishableKey: status.supabasePublishableKey,
-        });
+        const nextUrl = status.supabaseUrl;
+        const nextKey = status.supabasePublishableKey;
+        setSupabasePublicConfig((prev) =>
+          prev && prev.url === nextUrl && prev.publishableKey === nextKey
+            ? prev
+            : { url: nextUrl, publishableKey: nextKey },
+        );
       }
     } catch {
       // Keep defaults on transient load failure
@@ -471,31 +481,29 @@ export default function App() {
   const handleSignInAdmin = async (email: string, password: string): Promise<boolean> => {
     setAuthError('');
     setAdminNotice('');
-    if (!supabaseClient) {
-      setAuthError('Conexão Supabase Auth ainda não disponível. Recarregue a página.');
-      return false;
-    }
     setAuthLoading(true);
     try {
-      const { data, error } = await supabaseClient.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
-      if (error) {
-        setAuthError(translateSupabaseAuthError(error.message));
-        return false;
-      }
-      const accessToken = data.session?.access_token;
-      if (!accessToken) {
-        setAuthError('Sessão não retornada pelo Supabase. Verifique seu e-mail e tente novamente.');
-        return false;
-      }
-      try {
-        return await exchangeSupabaseAccessToken(accessToken);
-      } catch (serverErr) {
-        await supabaseClient.auth.signOut().catch(() => undefined);
-        throw serverErr;
-      }
+      const data = await apiFetch<{
+        token: string;
+        role: 'vendedor' | 'administrador';
+        email: string;
+      }>(
+        '/api/auth/admin-supabase-login',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email: email.trim().toLowerCase(),
+            password,
+          }),
+        },
+        null,
+      );
+      setAuthToken(data.token);
+      setUserRole(data.role);
+      setUserEmail(data.email);
+      setVendorTabRequest(data.role === 'administrador' ? 'team' : 'orders');
+      setScreen('vendor');
+      return true;
     } catch (error) {
       setAuthError(
         error instanceof Error
@@ -511,34 +519,40 @@ export default function App() {
   const handleSignUpAdmin = async (email: string, password: string): Promise<boolean> => {
     setAuthError('');
     setAdminNotice('');
-    if (!supabaseClient) {
-      setAuthError('Conexão Supabase Auth ainda não disponível. Recarregue a página.');
-      return false;
-    }
     setAuthLoading(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
-      const { data, error } = await supabaseClient.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: {
-          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+      const data = await apiFetch<{
+        token?: string;
+        role?: 'vendedor' | 'administrador';
+        email?: string;
+        needsConfirmation?: boolean;
+        message?: string;
+      }>(
+        '/api/auth/admin-supabase-signup',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email: cleanEmail,
+            password,
+            redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+          }),
         },
-      });
-      if (error) {
-        setAuthError(translateSupabaseAuthError(error.message));
-        return false;
+        null,
+      );
+
+      if (data.token && data.role && data.email) {
+        setAuthToken(data.token);
+        setUserRole(data.role);
+        setUserEmail(data.email);
+        setVendorTabRequest(data.role === 'administrador' ? 'team' : 'orders');
+        setScreen('vendor');
+        return true;
       }
-      if (data.session?.access_token) {
-        try {
-          return await exchangeSupabaseAccessToken(data.session.access_token);
-        } catch (serverErr) {
-          await supabaseClient.auth.signOut().catch(() => undefined);
-          throw serverErr;
-        }
-      }
+
       setAdminNotice(
-        `Conta criada no Supabase! Enviamos um link de confirmação para ${cleanEmail}. Confirme na sua caixa de entrada e depois faça login.`,
+        data.message ||
+          `Conta criada no Supabase! Enviamos um link de confirmação para ${cleanEmail}. Confirme na sua caixa de entrada e depois faça login.`,
       );
       return false;
     } catch (error) {
@@ -556,22 +570,23 @@ export default function App() {
   const handleResetAdminPassword = async (email: string): Promise<void> => {
     setAuthError('');
     setAdminNotice('');
-    if (!supabaseClient) {
-      setAuthError('Conexão Supabase Auth ainda não disponível. Recarregue a página.');
-      return;
-    }
     setAuthLoading(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
-      const { error } = await supabaseClient.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
-      });
-      if (error) {
-        setAuthError(translateSupabaseAuthError(error.message));
-        return;
-      }
+      const data = await apiFetch<{ ok?: boolean; message?: string }>(
+        '/api/auth/admin-supabase-reset',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email: cleanEmail,
+            redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+          }),
+        },
+        null,
+      );
       setAdminNotice(
-        `Enviamos um link de redefinição de senha para ${cleanEmail}. Verifique sua caixa de entrada.`,
+        data.message ||
+          `Enviamos um link de redefinição de senha para ${cleanEmail}. Verifique sua caixa de entrada.`,
       );
     } catch (error) {
       setAuthError(
@@ -769,8 +784,32 @@ export default function App() {
     });
     setIsLocked(Boolean(data.public?.isLocked));
     if (data.public?.expiryDate) setExpiryDate(data.public.expiryDate);
-    if (data.private?.currentKey) setCurrentKey(data.private.currentKey);
+    if (data.private?.currentKey !== undefined) setCurrentKey(data.private.currentKey);
     setLicenseKeyConfigured(Boolean(data.public?.licenseKeyConfigured ?? data.private?.currentKey));
+    setLicenseKeyInDb(true);
+    setAdminVendorPasswordSet(true);
+  };
+
+  const handleClearLicenseKeyOverride = async () => {
+    if (userRole !== 'administrador') return;
+    const data = await apiFetch<{
+      public: {
+        storeOpen: boolean;
+        isLocked: boolean;
+        expiryDate: string;
+        pausedIds: string[];
+        licenseKeyConfigured?: boolean;
+      };
+      private: { currentKey: string };
+    }>('/api/store/license-key', {
+      method: 'DELETE',
+    });
+    setIsLocked(Boolean(data.public?.isLocked));
+    if (data.public?.expiryDate) setExpiryDate(data.public.expiryDate);
+    setCurrentKey(data.private?.currentKey || '');
+    setLicenseKeyConfigured(Boolean(data.public?.licenseKeyConfigured));
+    setLicenseKeyInDb(false);
+    setAdminVendorPasswordSet(false);
   };
 
   const handleUnlockWithKey = async (
@@ -987,7 +1026,7 @@ export default function App() {
         >
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
             <span className="font-display text-title-lg uppercase tracking-tight text-light-on-surface dark:text-dark-on-surface whitespace-nowrap shrink-0 hidden sm:inline">
-              Raquel • {userRole === 'administrador' ? 'Administrador' : 'Vendedor'}
+              Raquel • {userRole === 'administrador' ? `Admin. ${ADMIN_NAME}` : 'Vendedor'}
             </span>
 
             <div className="flex items-center gap-1 p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant mx-auto sm:mx-0 overflow-x-auto no-scrollbar">
@@ -1042,7 +1081,7 @@ export default function App() {
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     admin_panel_settings
                   </span>
-                  <span>Área de Acesso</span>
+                  <span>Admin • {ADMIN_NAME}</span>
                 </button>
               )}
 
@@ -1186,6 +1225,9 @@ export default function App() {
           license={license}
           onToggleLockSim={handleToggleLockSim}
           onSaveAdminLicense={handleSaveAdminLicense}
+          onClearLicenseKeyOverride={handleClearLicenseKeyOverride}
+          licenseKeyInDb={licenseKeyInDb}
+          envLicenseKeyConfigured={envLicenseKeyConfigured}
           onUnlockWithKey={handleUnlockWithKey}
           ordersToday={ordersToday}
           revenueToday={revenueToday}
@@ -1252,6 +1294,9 @@ export default function App() {
               license={license}
               onToggleLockSim={handleToggleLockSim}
               onSaveAdminLicense={handleSaveAdminLicense}
+              onClearLicenseKeyOverride={handleClearLicenseKeyOverride}
+              licenseKeyInDb={licenseKeyInDb}
+              envLicenseKeyConfigured={envLicenseKeyConfigured}
               onUnlockWithKey={handleUnlockWithKey}
               ordersToday={ordersToday}
               revenueToday={revenueToday}

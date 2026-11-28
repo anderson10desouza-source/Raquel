@@ -1,3 +1,4 @@
+export const ADMIN_NAME = 'Anderson';
 export const ADMIN_EMAIL = 'anderson10desouza@gmail.com';
 export type UserRole = 'administrador' | 'vendedor' | 'cliente';
 
@@ -266,11 +267,12 @@ export function formatBRL(val: number): string {
 }
 
 export function formatDateTimeBR(date: Date): string {
-  const dd = String(date.getDate()).padStart(2, '0');
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const yyyy = date.getFullYear();
-  const hh = String(date.getHours()).padStart(2, '0');
-  const min = String(date.getMinutes()).padStart(2, '0');
+  const brt = new Date(date.getTime() - 3 * 60 * 60 * 1000);
+  const dd = String(brt.getUTCDate()).padStart(2, '0');
+  const mm = String(brt.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = brt.getUTCFullYear();
+  const hh = String(brt.getUTCHours()).padStart(2, '0');
+  const min = String(brt.getUTCMinutes()).padStart(2, '0');
   return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
 }
 
@@ -283,11 +285,11 @@ export function isValidDateTimeBR(value: string): boolean {
   const hh = Number(match[4]);
   const min = Number(match[5]);
   if (mm < 1 || mm > 12 || dd < 1 || dd > 31 || hh > 23 || min > 59) return false;
-  const dt = new Date(yyyy, mm - 1, dd, hh, min);
+  const dt = new Date(Date.UTC(yyyy, mm - 1, dd, hh, min));
   return (
-    dt.getFullYear() === yyyy &&
-    dt.getMonth() === mm - 1 &&
-    dt.getDate() === dd
+    dt.getUTCFullYear() === yyyy &&
+    dt.getUTCMonth() === mm - 1 &&
+    dt.getUTCDate() === dd
   );
 }
 
@@ -296,21 +298,25 @@ export function parseDateTimeBR(value: string): Date | null {
   const withTime = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/.exec(trimmed);
   if (withTime) {
     return new Date(
-      Number(withTime[3]),
-      Number(withTime[2]) - 1,
-      Number(withTime[1]),
-      Number(withTime[4]),
-      Number(withTime[5]),
+      Date.UTC(
+        Number(withTime[3]),
+        Number(withTime[2]) - 1,
+        Number(withTime[1]),
+        Number(withTime[4]) + 3,
+        Number(withTime[5]),
+      ),
     );
   }
   const dateOnly = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
   if (dateOnly) {
     return new Date(
-      Number(dateOnly[3]),
-      Number(dateOnly[2]) - 1,
-      Number(dateOnly[1]),
-      23,
-      59,
+      Date.UTC(
+        Number(dateOnly[3]),
+        Number(dateOnly[2]) - 1,
+        Number(dateOnly[1]),
+        23 + 3,
+        59,
+      ),
     );
   }
   return null;

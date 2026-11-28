@@ -8,6 +8,7 @@ import {
   formatBRL,
   formatDateTimeBR,
   isValidDateTimeBR,
+  parseDateTimeBR,
   type DeliveryMode,
   type Order,
   type OrderStatus,
@@ -429,16 +430,83 @@ export async function saveAdminLicense(newKey: string, newExpiry: string): Promi
   }
 }
 
-export async function unlockStoreWithKey(enteredKey: string): Promise<boolean> {
-  const normalized = enteredKey.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!normalized) return false;
-  const priv = await getPrivateStoreState();
-  const expectedKey = (priv.currentKey || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!expectedKey || !timingSafeStringMatch(normalized, expectedKey)) {
-    return false;
+export async function hasDbLicenseKeyOverride(): Promise<boolean> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return Boolean(memoryStore.currentKey.trim());
   }
-  await updatePublicStoreState({ isLocked: false });
-  return true;
+  const row = await ensureStoreSettingsRow(supabase);
+  if (!row) {
+    return Boolean(memoryStore.currentKey.trim());
+  }
+  return Boolean((row.current_key || '').trim());
+}
+
+export async function clearAdminLicenseKeyOverride(): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    memoryStore.currentKey = '';
+    return;
+  }
+
+  const row = await ensureStoreSettingsRow(supabase);
+  if (!row) {
+    memoryStore.currentKey = '';
+    return;
+  }
+
+  const { error } = await supabase
+    .from('store_settings')
+    .update({
+      current_key: '',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', 'main');
+
+  if (error) {
+    if (isMissingTableError(error)) {
+      supabaseTablesMissing = true;
+      memoryStore.currentKey = '';
+      return;
+    }
+    throw mapSupabaseError(error, 'store_settings');
+  }
+}
+
+export interface ReleaseKeyCheckResult {
+  ok: boolean;
+  reason?: 'missing' | 'mismatch' | 'expired';
+  expiryDate: string;
+}
+
+export async function verifyReleaseKeyAndUnlock(
+  enteredKey: string,
+): Promise<ReleaseKeyCheckResult> {
+  const [priv, pub] = await Promise.all([getPrivateStoreState(), getPublicStoreState()]);
+  const expectedKey = (priv.currentKey || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!expectedKey) {
+    return { ok: false, reason: 'missing', expiryDate: pub.expiryDate };
+  }
+
+  const normalized = enteredKey.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!normalized || !timingSafeStringMatch(normalized, expectedKey)) {
+    return { ok: false, reason: 'mismatch', expiryDate: pub.expiryDate };
+  }
+
+  const parsedExpiry = parseDateTimeBR(pub.expiryDate);
+  if (parsedExpiry && Date.now() > parsedExpiry.getTime()) {
+    return { ok: false, reason: 'expired', expiryDate: pub.expiryDate };
+  }
+
+  if (pub.isLocked) {
+    await updatePublicStoreState({ isLocked: false });
+  }
+  return { ok: true, expiryDate: pub.expiryDate };
+}
+
+export async function unlockStoreWithKey(enteredKey: string): Promise<boolean> {
+  const result = await verifyReleaseKeyAndUnlock(enteredKey);
+  return result.ok;
 }
 
 export async function resetStoreMetricsAndOrders(): Promise<PrivateStoreState> {
@@ -516,7 +584,9 @@ export async function listOrders(): Promise<Order[]> {
 
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
   const store = await getPublicStoreState();
-  if (!store.storeOpen || store.isLocked) {
+  const parsedExpiry = parseDateTimeBR(store.expiryDate);
+  const expired = parsedExpiry ? Date.now() > parsedExpiry.getTime() : false;
+  if (!store.storeOpen || store.isLocked || expired) {
     throw new Error('A loja não está aceitando pedidos no momento.');
   }
 
@@ -1022,5 +1092,19 @@ export async function verifySupabaseAccessToken(accessToken: string): Promise<{
     emailVerified,
     name: metaName.trim() || email,
   };
+}
+
+export function createSupabaseAuthClient(): SupabaseClient | null {
+  const { supabaseUrl, supabasePublishableKey } = getSupabasePublicConfig();
+  const key = supabasePublishableKey || (process.env.SUPABASE_SECRET_KEY || '').trim();
+  if (!supabaseUrl || !key) {
+    return null;
+  }
+  return createClient(supabaseUrl, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
 }
 

@@ -6,15 +6,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   advanceOrderStatus,
+  clearAdminLicenseKeyOverride,
   clearVendorStoredHash,
   createOrder,
+  createSupabaseAuthClient,
   deleteStaffRole,
   findStaffRoleByEmail,
   getAdminStoredHash,
   getPrivateStoreState,
   getPublicStoreState,
   getSupabasePublicConfig,
-  getVendorStoredHash,
+  hasDbLicenseKeyOverride,
   isSupabaseConfigured,
   isSupabaseTablesReady,
   listOrders,
@@ -24,13 +26,13 @@ import {
   saveAdminPasswordHash,
   saveVendorPasswordHash,
   timingSafeStringMatch,
-  unlockStoreWithKey,
   updatePublicStoreState,
   upsertStaffRole,
   verifyPasswordScrypt,
+  verifyReleaseKeyAndUnlock,
   verifySupabaseAccessToken,
 } from './server/db.ts';
-import { ADMIN_EMAIL, type UserRole } from './src/data/menuData.ts';
+import { ADMIN_EMAIL, ADMIN_NAME, type UserRole } from './src/data/menuData.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -124,21 +126,27 @@ async function startServer() {
   // Auth status (safe non-secret flags only)
   app.get('/api/auth/status', async (_req: Request, res: Response) => {
     try {
-      const envPass = (process.env.VENDOR_PANEL_PASSWORD || '').trim();
       const envAdminPass = (process.env.ADMIN_PANEL_PASSWORD || '').trim();
-      const [storedHash, storedAdminHash, supabaseTablesReady] = await Promise.all([
-        getVendorStoredHash(),
+      const envLicenseKey = (process.env.LICENSE_RELEASE_KEY || '').trim();
+      const [priv, dbLicenseKeySet, storedAdminHash, supabaseTablesReady] = await Promise.all([
+        getPrivateStoreState(),
+        hasDbLicenseKeyOverride(),
         getAdminStoredHash(),
         isSupabaseTablesReady(),
       ]);
       const publicConfig = getSupabasePublicConfig();
+      const releaseKeyConfigured = Boolean((priv.currentKey || '').trim());
       res.json({
         supabaseConfigured: isSupabaseConfigured(),
         supabaseTablesReady,
         supabaseUrl: publicConfig.supabaseUrl,
         supabasePublishableKey: publicConfig.supabasePublishableKey,
-        adminVendorPasswordSet: Boolean(storedHash),
-        vendorPasswordConfigured: Boolean(storedHash || envPass),
+        adminName: ADMIN_NAME,
+        adminEmail: ROOT_ADMIN_EMAIL,
+        adminVendorPasswordSet: dbLicenseKeySet,
+        vendorPasswordConfigured: releaseKeyConfigured,
+        licenseKeyInDb: dbLicenseKeySet,
+        envLicenseKeyConfigured: Boolean(envLicenseKey),
         adminPasswordSetInDb: Boolean(storedAdminHash),
         adminPasswordConfigured: Boolean(storedAdminHash || envAdminPass),
       });
@@ -149,40 +157,40 @@ async function startServer() {
     }
   });
 
-  // Only the authenticated Administrator may create or change the vendor panel password
+  // Only the authenticated Administrator may create or change the monthly release key
   app.post('/api/auth/vendor-setup', (_req: Request, res: Response) => {
     res.status(403).json({
-      error: 'Somente o Administrador pode criar a senha de acesso do Painel do Vendedor.',
+      error: `Somente o Administrador ${ADMIN_NAME} pode definir a senha de liberação mensal.`,
     });
   });
 
-  // Password-only vendor login (Admin-created scrypt hash takes priority over env fallback)
+  // Vendor login uses ONLY the active monthly release key created by Administrator Anderson
   app.post('/api/auth/vendor-login', async (req: Request, res: Response) => {
     try {
       const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
       if (!password || password.length > 64) {
-        res.status(400).json({ error: 'Informe a senha de acesso do vendedor.' });
+        res.status(400).json({ error: 'Informe a senha de liberação mensal.' });
         return;
       }
 
-      const storedHash = await getVendorStoredHash();
-      const envPass = (process.env.VENDOR_PANEL_PASSWORD || '').trim();
-      let valid = false;
-
-      if (storedHash) {
-        valid = verifyPasswordScrypt(password, storedHash);
-      } else if (envPass) {
-        valid = timingSafeStringMatch(password, envPass);
-      } else {
-        res.status(409).json({
-          error: 'A senha do painel ainda não foi criada pelo Administrador.',
-          needsAdminSetup: true,
+      const result = await verifyReleaseKeyAndUnlock(password);
+      if (!result.ok) {
+        if (result.reason === 'missing') {
+          res.status(409).json({
+            error: `A senha de liberação mensal ainda não foi criada pelo Administrador ${ADMIN_NAME}.`,
+            needsAdminSetup: true,
+          });
+          return;
+        }
+        if (result.reason === 'expired') {
+          res.status(403).json({
+            error: `Licença vencida em ${result.expiryDate}. Solicite ao Administrador ${ADMIN_NAME} a nova senha de liberação mensal.`,
+          });
+          return;
+        }
+        res.status(401).json({
+          error: `Senha de liberação incorreta. Solicite a senha mensal vigente ao Administrador ${ADMIN_NAME}.`,
         });
-        return;
-      }
-
-      if (!valid) {
-        res.status(401).json({ error: 'Senha incorreta. Tente novamente.' });
         return;
       }
 
@@ -200,7 +208,8 @@ async function startServer() {
       });
     } catch (error) {
       res.status(500).json({
-        error: error instanceof Error ? error.message : 'Erro ao validar senha do vendedor.',
+        error:
+          error instanceof Error ? error.message : 'Erro ao validar a senha de liberação mensal.',
       });
     }
   });
@@ -229,6 +238,7 @@ async function startServer() {
 
       if (emailLower === ROOT_ADMIN_EMAIL) {
         role = 'administrador';
+        displayName = ADMIN_NAME;
       } else {
         const staffEntry = await findStaffRoleByEmail(emailLower);
         if (staffEntry) {
@@ -258,6 +268,214 @@ async function startServer() {
       });
     } catch {
       res.status(401).json({ error: 'Não foi possível validar o login Supabase no servidor.' });
+    }
+  });
+
+  function translateServerSupabaseAuthError(message: string): string {
+    const lower = message.toLowerCase();
+    if (lower.includes('invalid login credentials')) {
+      return 'E-mail ou senha incorretos.';
+    }
+    if (lower.includes('email not confirmed')) {
+      return 'E-mail ainda não confirmado. Verifique o link enviado para sua caixa de entrada.';
+    }
+    if (lower.includes('user already registered')) {
+      return 'Este e-mail já possui conta no Supabase. Use "Entrar" ou recupere a senha.';
+    }
+    if (lower.includes('password should be at least')) {
+      return 'A senha deve ter pelo menos 6 caracteres.';
+    }
+    if (lower.includes('invalid format') || lower.includes('unable to validate email')) {
+      return 'Informe um endereço de e-mail válido.';
+    }
+    if (lower.includes('rate limit') || lower.includes('too many requests')) {
+      return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
+    }
+    return message || 'Não foi possível concluir a autenticação no Supabase.';
+  }
+
+  // Server-side Supabase Auth email/password login (no browser Supabase client required)
+  app.post('/api/auth/admin-supabase-login', async (req: Request, res: Response) => {
+    try {
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      if (!email || !email.includes('@') || !password) {
+        res.status(400).json({ error: 'Informe e-mail e senha válidos.' });
+        return;
+      }
+
+      const authClient = createSupabaseAuthClient();
+      if (!authClient) {
+        res.status(503).json({ error: 'Supabase não configurado no servidor.' });
+        return;
+      }
+
+      const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        res.status(401).json({ error: translateServerSupabaseAuthError(error.message) });
+        return;
+      }
+
+      const accessToken = data.session?.access_token;
+      if (!accessToken) {
+        res.status(401).json({
+          error: 'Sessão não retornada pelo Supabase. Verifique a confirmação do seu e-mail.',
+        });
+        return;
+      }
+
+      const verified = await verifySupabaseAccessToken(accessToken);
+      const emailLower = verified.email;
+      if (!emailLower || !verified.emailVerified) {
+        res.status(401).json({
+          error: 'E-mail ainda não confirmado no Supabase. Verifique sua caixa de entrada.',
+        });
+        return;
+      }
+
+      let role: 'vendedor' | 'administrador' | null = null;
+      let displayName = verified.name || emailLower;
+      if (emailLower === ROOT_ADMIN_EMAIL) {
+        role = 'administrador';
+        displayName = ADMIN_NAME;
+      } else {
+        const staffEntry = await findStaffRoleByEmail(emailLower);
+        if (staffEntry) {
+          role = staffEntry.role;
+          displayName = staffEntry.name || displayName;
+        }
+      }
+
+      if (!role) {
+        res.status(403).json({ error: 'Esta conta não está autorizada como equipe.' });
+        return;
+      }
+
+      const token = signSessionToken({
+        role,
+        name: displayName,
+        identifier: emailLower,
+      });
+
+      res.json({
+        token,
+        role,
+        name: displayName,
+        email: emailLower,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error:
+          error instanceof Error ? error.message : 'Erro ao autenticar administrador no Supabase.',
+      });
+    }
+  });
+
+  // Server-side Supabase Auth signup for authorized staff/admin emails
+  app.post('/api/auth/admin-supabase-signup', async (req: Request, res: Response) => {
+    try {
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const redirectTo =
+        typeof req.body?.redirectTo === 'string' && req.body.redirectTo.startsWith('http')
+          ? req.body.redirectTo
+          : undefined;
+
+      if (!email || !email.includes('@') || password.length < 6 || password.length > 72) {
+        res.status(400).json({ error: 'Informe um e-mail válido e senha com no mínimo 6 caracteres.' });
+        return;
+      }
+
+      const authorizedEntry =
+        email === ROOT_ADMIN_EMAIL
+          ? { role: 'administrador' as const, name: ADMIN_NAME }
+          : await findStaffRoleByEmail(email);
+      if (!authorizedEntry) {
+        res.status(403).json({ error: 'Este e-mail não está autorizado como equipe.' });
+        return;
+      }
+
+      const authClient = createSupabaseAuthClient();
+      if (!authClient) {
+        res.status(503).json({ error: 'Supabase não configurado no servidor.' });
+        return;
+      }
+
+      const { data, error } = await authClient.auth.signUp({
+        email,
+        password,
+        options: redirectTo ? { emailRedirectTo: redirectTo } : undefined,
+      });
+
+      if (error) {
+        res.status(400).json({ error: translateServerSupabaseAuthError(error.message) });
+        return;
+      }
+
+      if (data.session?.access_token) {
+        const verified = await verifySupabaseAccessToken(data.session.access_token);
+        const token = signSessionToken({
+          role: authorizedEntry.role,
+          name: verified.name || authorizedEntry.name || email,
+          identifier: email,
+        });
+        res.json({
+          token,
+          role: authorizedEntry.role,
+          name: verified.name || authorizedEntry.name || email,
+          email,
+        });
+        return;
+      }
+
+      res.json({
+        needsConfirmation: true,
+        message: `Conta criada no Supabase! Enviamos um link de confirmação para ${email}. Confirme na sua caixa de entrada e depois faça login.`,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Erro ao criar acesso no Supabase.',
+      });
+    }
+  });
+
+  // Server-side Supabase Auth password reset email
+  app.post('/api/auth/admin-supabase-reset', async (req: Request, res: Response) => {
+    try {
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      const redirectTo =
+        typeof req.body?.redirectTo === 'string' && req.body.redirectTo.startsWith('http')
+          ? req.body.redirectTo
+          : undefined;
+      if (!email || !email.includes('@')) {
+        res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
+        return;
+      }
+
+      const authClient = createSupabaseAuthClient();
+      if (!authClient) {
+        res.status(503).json({ error: 'Supabase não configurado no servidor.' });
+        return;
+      }
+
+      const { error } = await authClient.auth.resetPasswordForEmail(
+        email,
+        redirectTo ? { redirectTo } : undefined,
+      );
+      if (error) {
+        res.status(400).json({ error: translateServerSupabaseAuthError(error.message) });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        message: `Enviamos um link de redefinição de senha para ${email}. Verifique sua caixa de entrada.`,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error:
+          error instanceof Error ? error.message : 'Erro ao enviar e-mail de redefinição.',
+      });
     }
   });
 
@@ -293,14 +511,14 @@ async function startServer() {
 
       const token = signSessionToken({
         role: 'administrador',
-        name: 'Administrador',
+        name: ADMIN_NAME,
         identifier: ROOT_ADMIN_EMAIL,
       });
 
       res.json({
         token,
         role: 'administrador' as UserRole,
-        name: 'Administrador',
+        name: ADMIN_NAME,
         email: ROOT_ADMIN_EMAIL,
       });
     } catch (error) {
@@ -412,21 +630,46 @@ async function startServer() {
     }
   });
 
+  // Admin-only: clear custom license key override in Supabase so LICENSE_RELEASE_KEY Secret applies
+  app.delete('/api/store/license-key', requireAdmin, async (_req: AuthedRequest, res: Response) => {
+    try {
+      await clearAdminLicenseKeyOverride();
+      const [pub, priv] = await Promise.all([getPublicStoreState(), getPrivateStoreState()]);
+      res.json({ ok: true, public: pub, private: priv });
+    } catch (error) {
+      res.status(500).json({
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Erro ao restaurar senha de liberação dos Secrets.',
+      });
+    }
+  });
+
   // Staff: unlock license with release key
   app.post('/api/store/unlock', requireStaff, async (req: AuthedRequest, res: Response) => {
     try {
-      const priv = await getPrivateStoreState();
-      if (!priv.currentKey || !priv.currentKey.trim()) {
-        res.status(409).json({
-          unlocked: false,
-          error: 'A senha de liberação ainda não foi definida pelo Administrador.',
-        });
-        return;
-      }
       const key = typeof req.body?.key === 'string' ? req.body.key : '';
-      const unlocked = await unlockStoreWithKey(key);
-      if (!unlocked) {
-        res.status(401).json({ unlocked: false, error: 'Senha de liberação incorreta.' });
+      const result = await verifyReleaseKeyAndUnlock(key);
+      if (!result.ok) {
+        if (result.reason === 'missing') {
+          res.status(409).json({
+            unlocked: false,
+            error: `A senha de liberação mensal ainda não foi definida pelo Administrador ${ADMIN_NAME}.`,
+          });
+          return;
+        }
+        if (result.reason === 'expired') {
+          res.status(403).json({
+            unlocked: false,
+            error: `Licença vencida em ${result.expiryDate}. Solicite ao Administrador ${ADMIN_NAME} a nova senha de liberação mensal.`,
+          });
+          return;
+        }
+        res.status(401).json({
+          unlocked: false,
+          error: `Senha de liberação incorreta. Solicite a senha vigente ao Administrador ${ADMIN_NAME}.`,
+        });
         return;
       }
       const pub = await getPublicStoreState();

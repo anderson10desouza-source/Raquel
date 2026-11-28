@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ADMIN_EMAIL,
+  ADMIN_NAME,
   CATEGORY_META,
   MENU_ITEMS,
   formatBRL,
@@ -46,6 +47,9 @@ interface VendorViewProps {
   license: LicenseState;
   onToggleLockSim: () => Promise<void>;
   onSaveAdminLicense: (newKey: string, newExpiry: string) => Promise<void>;
+  onClearLicenseKeyOverride?: () => Promise<void>;
+  licenseKeyInDb?: boolean;
+  envLicenseKeyConfigured?: boolean;
   onUnlockWithKey: (enteredKey: string) => Promise<{ ok: boolean; error?: string }>;
   ordersToday: number;
   revenueToday: number;
@@ -54,9 +58,9 @@ interface VendorViewProps {
   pausedIds: string[];
   onToggleItemAvailability: (itemId: string) => Promise<void>;
   staffRoles: StaffRoleEntry[];
-  adminVendorPasswordSet: boolean;
-  onUpdateVendorPassword: (password: string) => Promise<void>;
-  onResetVendorPasswordOverride: () => Promise<void>;
+  adminVendorPasswordSet?: boolean;
+  onUpdateVendorPassword?: (password: string) => Promise<void>;
+  onResetVendorPasswordOverride?: () => Promise<void>;
   onUpdateAdminPassword: (password: string) => Promise<void>;
   onAddGoogleStaffAccess: (payload: {
     name: string;
@@ -81,6 +85,9 @@ export function VendorView({
   license,
   onToggleLockSim,
   onSaveAdminLicense,
+  onClearLicenseKeyOverride,
+  licenseKeyInDb = false,
+  envLicenseKeyConfigured = false,
   onUnlockWithKey,
   ordersToday,
   revenueToday,
@@ -89,9 +96,6 @@ export function VendorView({
   pausedIds,
   onToggleItemAvailability,
   staffRoles,
-  adminVendorPasswordSet,
-  onUpdateVendorPassword,
-  onResetVendorPasswordOverride,
   onUpdateAdminPassword,
   onAddGoogleStaffAccess,
   onRemoveStaffRole,
@@ -151,8 +155,6 @@ export function VendorView({
 
   const [staffCreateMode, setStaffCreateMode] = useState<'vendedor' | 'administrador'>('vendedor');
   const [staffNameInput, setStaffNameInput] = useState('');
-  const [staffPasswordInput, setStaffPasswordInput] = useState('');
-  const [showStaffPass, setShowStaffPass] = useState(false);
   const [adminOnlyNewPass, setAdminOnlyNewPass] = useState('');
   const [showAdminOnlyNewPass, setShowAdminOnlyNewPass] = useState(false);
   const [staffEmailInput, setStaffEmailInput] = useState('');
@@ -287,7 +289,7 @@ export function VendorView({
       setAdminKeyInput(cleanKey);
       setAdminLicenseMsg({
         type: 'success',
-        text: `Senha ${cleanKey} e vencimento ${combinedExpiry} salvos e liberados.`,
+        text: `Senha de liberação ${cleanKey} e vencimento ${combinedExpiry} salvos para o Painel do Vendedor.`,
       });
     } catch (error) {
       setAdminLicenseMsg({
@@ -297,57 +299,25 @@ export function VendorView({
     }
   };
 
-  const handleUpdateVendorPasswordClick = async () => {
-    const password = staffPasswordInput;
-    if (password.length < 4) {
-      setStaffFeedback({
-        type: 'error',
-        text: 'A senha do Painel do Vendedor deve ter pelo menos 4 caracteres.',
-      });
-      return;
-    }
-
-    setStaffFeedback(null);
-    setSavingStaff(true);
+  const handleClearLicenseOverrideClick = async () => {
+    if (!onClearLicenseKeyOverride) return;
     try {
-      await onUpdateVendorPassword(password);
-      setStaffPasswordInput('');
-      setStaffFeedback({
+      await onClearLicenseKeyOverride();
+      setAdminKeyInput('');
+      setAdminLicenseMsg({
         type: 'success',
-        text: 'Senha do Painel do Vendedor atualizada com sucesso!',
+        text: envLicenseKeyConfigured
+          ? 'Senha personalizada removida. A senha configurada nos Secrets do AI Studio está ativa agora.'
+          : 'Senha personalizada removida. Defina uma senha nos Secrets ou acima para liberar o Painel do Vendedor.',
       });
     } catch (error) {
-      setStaffFeedback({
+      setAdminLicenseMsg({
         type: 'error',
         text:
           error instanceof Error
             ? error.message
-            : 'Não foi possível atualizar a senha do painel.',
+            : 'Não foi possível restaurar a senha dos Secrets.',
       });
-    } finally {
-      setSavingStaff(false);
-    }
-  };
-
-  const handleResetVendorPasswordClick = async () => {
-    setStaffFeedback(null);
-    setSavingStaff(true);
-    try {
-      await onResetVendorPasswordOverride();
-      setStaffFeedback({
-        type: 'success',
-        text: 'Senha personalizada removida. A senha padrão configurada nos Secrets voltou a valer.',
-      });
-    } catch (error) {
-      setStaffFeedback({
-        type: 'error',
-        text:
-          error instanceof Error
-            ? error.message
-            : 'Não foi possível restaurar a senha padrão.',
-      });
-    } finally {
-      setSavingStaff(false);
     }
   };
 
@@ -435,7 +405,7 @@ export function VendorView({
               RAQUEL • VENDEDOR
             </h1>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-              {isAdmin ? 'Administrador' : 'Vendedor'} • {displayAccount}
+              {isAdmin ? `Administrador: ${ADMIN_NAME}` : 'Vendedor'} • {displayAccount}
             </p>
           </div>
         </div>
@@ -508,8 +478,8 @@ export function VendorView({
                     </h2>
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                       {license.isLocked
-                        ? 'Licença mensal expirada'
-                        : 'Liberada pelo desenvolvedor'}
+                        ? 'Licença mensal expirada ou bloqueada'
+                        : `Liberada pelo Administrador ${ADMIN_NAME}`}
                     </p>
                   </div>
                 </div>
@@ -542,10 +512,14 @@ export function VendorView({
                 {isAdmin ? (
                   <div>
                     <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
-                      Chave atual
+                      Senha mensal
                     </span>
                     <span className="font-mono text-mono-md text-accent tabular-nums break-all">
-                      {license.currentKey ? 'Definida' : 'Não definida'}
+                      {license.currentKey
+                        ? licenseKeyInDb
+                          ? 'Definida (Painel)'
+                          : 'Ativa (Secrets)'
+                        : 'Não definida'}
                     </span>
                   </div>
                 ) : (
@@ -576,7 +550,7 @@ export function VendorView({
                       htmlFor="admin-license-key"
                       className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                     >
-                      Senha de liberação
+                      Senha de liberação mensal (acesso do Vendedor)
                     </label>
                     <input
                       id="admin-license-key"
@@ -587,9 +561,12 @@ export function VendorView({
                         setAdminKeyInput(e.target.value);
                         if (adminLicenseMsg) setAdminLicenseMsg(null);
                       }}
-                      placeholder="Defina a senha de liberação"
+                      placeholder="Crie a senha mensal de liberação"
                       className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                     />
+                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Única senha exigida para entrar no Painel do Vendedor.
+                    </p>
                   </div>
                   <div className="grid grid-cols-2 gap-gutter-sm">
                     <div className="flex flex-col gap-gutter-xs">
@@ -638,8 +615,17 @@ export function VendorView({
                     onClick={() => void handleSaveAdminConfig()}
                     className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label text-label-lg transition-transform duration-150 active:scale-95 hover:opacity-90 cursor-pointer"
                   >
-                    Salvar senha e vencimento
+                    Salvar senha mensal e vencimento
                   </button>
+                  {licenseKeyInDb && onClearLicenseKeyOverride && (
+                    <button
+                      type="button"
+                      onClick={() => void handleClearLicenseOverrideClick()}
+                      className="text-left font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant underline cursor-pointer"
+                    >
+                      Usar senha dos Secrets do AI Studio (remover senha salva aqui)
+                    </button>
+                  )}
                   {adminLicenseMsg && (
                     <p
                       className={`font-body text-body-sm ${
@@ -658,7 +644,7 @@ export function VendorView({
                     htmlFor="dev-password-input"
                     className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                   >
-                    Senha de liberação do administrador
+                    Senha de liberação mensal (Admin. {ADMIN_NAME})
                   </label>
                   <div className="flex items-center gap-gutter-sm">
                     <input
@@ -859,7 +845,7 @@ export function VendorView({
                       : 'bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
                   }`}
                 >
-                  <span className="text-label-lg">Acessos</span>
+                  <span className="text-label-lg">Admin • {ADMIN_NAME}</span>
                 </button>
               )}
             </div>
@@ -878,7 +864,7 @@ export function VendorView({
                 Sistema bloqueado por vencimento
               </h3>
               <p className="font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
-                Solicite a senha mensal ao desenvolvedor e insira acima para reativar pedidos e edição do cardápio.
+                Solicite a senha de liberação mensal ao Administrador {ADMIN_NAME} e insira ao lado para reativar pedidos e edição do cardápio.
               </p>
             </div>
           )}
@@ -1295,10 +1281,10 @@ export function VendorView({
               <article className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
                 <div>
                   <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                    Área de Acesso • Somente Administrador
+                    Área Exclusiva • Administrador {ADMIN_NAME}
                   </h3>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Defina ou altere a senha exclusiva do Painel do Vendedor, ou autorize contas de e-mail da equipe no Supabase.
+                    O Painel do Vendedor entra somente com a senha de liberação mensal configurada em Licença Mensal. Aqui você gerencia a senha do Administrador {ADMIN_NAME} e contas Supabase.
                   </p>
                 </div>
 
@@ -1315,7 +1301,7 @@ export function VendorView({
                         : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                     }`}
                   >
-                    Painel do Vendedor (Senha)
+                    Acesso & Senha Admin
                   </button>
                   <button
                     type="button"
@@ -1335,64 +1321,18 @@ export function VendorView({
 
                 {staffCreateMode === 'vendedor' ? (
                   <div className="flex flex-col gap-gutter-sm">
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {adminVendorPasswordSet
-                        ? 'Senha criada pelo administrador ativa. Somente a senha definida aqui permite entrar no Painel do Vendedor.'
-                        : 'Crie aqui a senha exclusiva para entrar no Painel do Vendedor. Somente a senha que você definir será aceita.'}
-                    </p>
-
-                    <div className="flex flex-col gap-gutter-xs">
-                      <label
-                        htmlFor="staff-vendor-password"
-                        className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                      >
-                        {adminVendorPasswordSet
-                          ? 'Nova senha do Painel do Vendedor (mínimo 4 caracteres)'
-                          : 'Criar senha do Painel do Vendedor (mínimo 4 caracteres)'}
-                      </label>
-                      <div className="flex items-center gap-gutter-sm">
-                        <div className="relative flex-1 min-w-0">
-                          <input
-                            id="staff-vendor-password"
-                            type={showStaffPass ? 'text' : 'password'}
-                            maxLength={64}
-                            value={staffPasswordInput}
-                            onChange={(e) => setStaffPasswordInput(e.target.value)}
-                            placeholder="Digite a senha do vendedor"
-                            className="w-full rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowStaffPass((v) => !v)}
-                            aria-label={showStaffPass ? 'Ocultar senha' : 'Mostrar senha'}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
-                          >
-                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                              {showStaffPass ? 'visibility_off' : 'visibility'}
-                            </span>
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={savingStaff}
-                          onClick={() => void handleUpdateVendorPasswordClick()}
-                          className="shrink-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label text-label-lg cursor-pointer disabled:opacity-50"
-                        >
-                          {savingStaff ? 'Salvando...' : 'Salvar senha'}
-                        </button>
-                      </div>
-                      {adminVendorPasswordSet && (
-                        <div>
-                          <button
-                            type="button"
-                            disabled={savingStaff}
-                            onClick={() => void handleResetVendorPasswordClick()}
-                            className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant underline cursor-pointer disabled:opacity-50"
-                          >
-                            Restaurar senha configurada nos Secrets
-                          </button>
-                        </div>
-                      )}
+                    <div className="rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-accent">
+                        Entrada do Painel do Vendedor
+                      </span>
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        Para entrar no Painel do Vendedor, é exigida somente a{' '}
+                        <strong className="text-light-on-surface dark:text-dark-on-surface">
+                          Senha de Liberação Mensal
+                        </strong>{' '}
+                        definida no cartão <strong>Licença Mensal</strong> ou no Secret{' '}
+                        <span className="font-mono">LICENSE_RELEASE_KEY</span> aqui no AI Studio.
+                      </p>
                     </div>
 
                     <div className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs">
@@ -1400,7 +1340,7 @@ export function VendorView({
                         htmlFor="staff-admin-only-password"
                         className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                       >
-                        Senha de acesso do Administrador (mínimo 4 caracteres)
+                        Senha de acesso do Administrador {ADMIN_NAME} (mínimo 4 caracteres)
                       </label>
                       <div className="flex items-center gap-gutter-sm">
                         <div className="relative flex-1 min-w-0">
@@ -1410,7 +1350,7 @@ export function VendorView({
                             maxLength={72}
                             value={adminOnlyNewPass}
                             onChange={(e) => setAdminOnlyNewPass(e.target.value)}
-                            placeholder="Definir ou alterar senha do administrador"
+                            placeholder={`Alterar senha do Administrador ${ADMIN_NAME}`}
                             className="w-full rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
                           />
                           <button
@@ -1428,7 +1368,7 @@ export function VendorView({
                           type="button"
                           disabled={savingStaff}
                           onClick={() => void handleUpdateAdminPasswordClick()}
-                          className="shrink-0 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface px-gutter-lg py-gutter-sm font-label text-label-lg cursor-pointer disabled:opacity-50"
+                          className="shrink-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label text-label-lg cursor-pointer disabled:opacity-50"
                         >
                           {savingStaff ? 'Salvando...' : 'Salvar Admin'}
                         </button>
@@ -1515,14 +1455,14 @@ export function VendorView({
                 <div className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
                   <div className="min-w-0">
                     <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                      Administrador Principal
+                      Administrador Principal: {ADMIN_NAME}
                     </p>
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
                       {ADMIN_EMAIL}
                     </p>
                   </div>
                   <span className="font-label text-label-sm text-accent shrink-0">
-                    Administrador
+                    {ADMIN_NAME} • Admin
                   </span>
                 </div>
 

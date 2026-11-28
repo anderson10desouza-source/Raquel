@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ADMIN_NAME,
   CATEGORY_META,
   MENU_ITEMS,
   formatBRL,
@@ -433,7 +434,7 @@ export function MenuView({
             </span>
             <p className="font-body text-body-sm">
               {license.isLocked
-                ? 'Pedidos temporariamente suspensos: licença mensal expirada.'
+                ? `Pedidos temporariamente suspensos: licença mensal expirada. Solicite a liberação ao Administrador ${ADMIN_NAME}.`
                 : 'A hamburgueria está fechada no momento. Você pode explorar o cardápio e montar sua sacola.'}
             </p>
           </div>
@@ -1379,7 +1380,7 @@ export function MenuView({
                   <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     Conectado como{' '}
                     <strong className="text-light-on-surface dark:text-dark-on-surface">
-                      {userRole === 'administrador' ? 'Administrador' : 'Vendedor'}
+                      {isAdmin ? `Administrador: ${ADMIN_NAME}` : 'Vendedor'}
                     </strong>
                   </span>
                   <span className="font-mono text-body-sm text-accent truncate">
@@ -1393,8 +1394,8 @@ export function MenuView({
                     className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                   >
                     {isAdmin
-                      ? 'Senha de liberação (Administrador)'
-                      : 'Senha de liberação do administrador'}
+                      ? `Senha de liberação mensal (Admin. ${ADMIN_NAME})`
+                      : `Senha de liberação mensal (Admin. ${ADMIN_NAME})`}
                   </label>
                   <input
                     id="license-key-input"
@@ -1536,7 +1537,7 @@ export function MenuView({
                         : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                     }`}
                   >
-                    Administrador
+                    Admin • {ADMIN_NAME}
                   </button>
                 </div>
 
@@ -1545,8 +1546,10 @@ export function MenuView({
                     onSubmit={async (e) => {
                       e.preventDefault();
                       setLocalLoginError('');
-                      if (vendorPassInput.length < 4) {
-                        setLocalLoginError('Informe a senha de acesso (mínimo 4 caracteres).');
+                      if (vendorPassInput.trim().length < 4) {
+                        setLocalLoginError(
+                          'Informe a senha de liberação mensal (mínimo 4 caracteres).',
+                        );
                         return;
                       }
                       const ok = await onSignInVendor(vendorPassInput);
@@ -1558,15 +1561,29 @@ export function MenuView({
                     className="flex flex-col gap-gutter-sm"
                   >
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      O acesso ao Painel do Vendedor é feito somente com a senha definida pelo Administrador.
+                      O acesso ao Painel do Vendedor é feito somente com a{' '}
+                      <strong className="text-light-on-surface dark:text-dark-on-surface">
+                        senha de liberação mensal
+                      </strong>{' '}
+                      criada pelo Administrador{' '}
+                      <strong className="text-light-on-surface dark:text-dark-on-surface">
+                        {ADMIN_NAME}
+                      </strong>
+                      .
                     </p>
+
+                    {!vendorPasswordConfigured && (
+                      <p className="font-body text-body-sm text-accent">
+                        Nenhuma senha de liberação mensal configurada no momento.
+                      </p>
+                    )}
 
                     <div className="flex flex-col gap-gutter-xs">
                       <label
                         htmlFor="vendor-password-input"
                         className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                       >
-                        Senha do Painel do Vendedor
+                        Senha de Liberação Mensal
                       </label>
                       <div className="relative">
                         <input
@@ -1579,8 +1596,8 @@ export function MenuView({
                             setVendorPassInput(e.target.value);
                             if (localLoginError) setLocalLoginError('');
                           }}
-                          placeholder="Digite a senha do vendedor"
-                          className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                          placeholder="Digite a senha de liberação mensal"
+                          className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase placeholder:normal-case placeholder:font-body placeholder:text-body-md focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                         />
                         <button
                           type="button"
@@ -1607,17 +1624,29 @@ export function MenuView({
                       className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-95 disabled:opacity-50"
                     >
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        storefront
+                        vpn_key
                       </span>
                       <span>
-                        {authLoading ? 'Validando...' : 'Entrar no Painel do Vendedor'}
+                        {authLoading ? 'Validando...' : 'Liberar e Entrar no Painel'}
                       </span>
                     </button>
                   </form>
                 ) : (
                   <div className="flex flex-col gap-gutter-md">
+                    <div className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 flex items-center gap-2">
+                      <span
+                        className="material-symbols-outlined text-[18px] text-accent shrink-0"
+                        aria-hidden="true"
+                      >
+                        admin_panel_settings
+                      </span>
+                      <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                        Administrador: {ADMIN_NAME}
+                      </span>
+                    </div>
+
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Área de acesso exclusiva do Administrador via Supabase para gerenciar logins, senhas de vendedores e vencimento da licença.
+                      Área exclusiva do Administrador {ADMIN_NAME} para criar a senha de liberação mensal, definir o vencimento da licença e gerenciar acessos.
                     </p>
 
                     {userEmail && (
