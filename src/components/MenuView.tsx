@@ -13,6 +13,7 @@ import {
   type UserRole,
 } from '../data/menuData';
 import { FoodImage } from './FoodImage';
+import { PWAInstallButton } from './PWAInstallButton';
 
 function getPhoneDigits(value: string): string {
   return value.replace(/\D/g, '').slice(0, 11);
@@ -395,35 +396,39 @@ export function MenuView({
           </div>
         </div>
 
-        {/* Subtle License / Restricted Staff Access Button */}
-        <button
-          type="button"
-          onClick={() => {
-            setLicenseFeedback(null);
-            setLocalLoginError('');
-            setVendorPassInput('');
-            setAccessMode('vendedor');
-            setLicenseInput('');
-            const [d, t] = license.expiryDate.split(' ');
-            setAdminDateInput(d || '10/12/2026');
-            setAdminTimeInput(t || '23:59');
-            setLicenseOpen(true);
-          }}
-          aria-label="Status do sistema e acesso restrito"
-          className="inline-flex items-center gap-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-xs min-h-[36px] text-light-on-surface-variant dark:text-dark-on-surface-variant transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high shrink-0 cursor-pointer"
-        >
-          <span
-            className={`material-symbols-outlined text-[16px] ${
-              license.isLocked ? 'text-light-error dark:text-dark-error' : 'text-success'
-            }`}
-            aria-hidden="true"
+        <div className="flex items-center gap-gutter-xs shrink-0">
+          <PWAInstallButton compact />
+
+          {/* Subtle License / Restricted Staff Access Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setLicenseFeedback(null);
+              setLocalLoginError('');
+              setVendorPassInput('');
+              setAccessMode('vendedor');
+              setLicenseInput('');
+              const [d, t] = license.expiryDate.split(' ');
+              setAdminDateInput(d || '10/12/2026');
+              setAdminTimeInput(t || '23:59');
+              setLicenseOpen(true);
+            }}
+            aria-label="Status do sistema e acesso restrito"
+            className="inline-flex items-center gap-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-xs min-h-[36px] text-light-on-surface-variant dark:text-dark-on-surface-variant transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high shrink-0 cursor-pointer"
           >
-            {license.isLocked ? 'lock' : 'verified_user'}
-          </span>
-          <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
-            {license.isLocked ? 'Bloqueada' : 'Ativo'}
-          </span>
-        </button>
+            <span
+              className={`material-symbols-outlined text-[16px] ${
+                license.isLocked ? 'text-light-error dark:text-dark-error' : 'text-success'
+              }`}
+              aria-hidden="true"
+            >
+              {license.isLocked ? 'lock' : 'verified_user'}
+            </span>
+            <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
+              {license.isLocked ? 'Bloqueada' : 'Ativo'}
+            </span>
+          </button>
+        </div>
       </header>
 
       {/* Main Content */}

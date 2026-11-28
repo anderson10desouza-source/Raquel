@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#1F0F0E" />
+  <circle cx="256" cy="256" r="196" fill="#D92B2B" />
+  <g fill="#FFF6F4">
+    <!-- Top bun -->
+    <path d="M148 228c0-54 48-92 108-92s108 38 108 92c0 10-8 18-18 18H166c-10 0-18-8-18-18z" />
+    <!-- Sesame seeds -->
+    <ellipse cx="212" cy="178" rx="8" ry="5" transform="rotate(-18 212 178)" fill="#FFB95B" />
+    <ellipse cx="258" cy="164" rx="8" ry="5" fill="#FFB95B" />
+    <ellipse cx="302" cy="182" rx="8" ry="5" transform="rotate(18 302 182)" fill="#FFB95B" />
+    <!-- Patty + melted cheddar -->
+    <rect x="140" y="260" width="232" height="32" rx="16" fill="#3F2C2A" />
+    <path d="M146 258h220l-22 20-28-14-26 16-34-16-30 16-30-15-26 13z" fill="#FFB95B" />
+    <!-- Bottom bun -->
+    <path d="M154 304h204c10 0 18 8 18 18 0 26-22 46-48 46H184c-26 0-48-20-48-46 0-10 8-18 18-18z" />
+  </g>
+</svg>

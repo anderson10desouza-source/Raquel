@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MenuView } from './components/MenuView';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { VendorView } from './components/VendorView';
 import {
   ADMIN_EMAIL,
@@ -1243,6 +1244,7 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <PWAInstallButton compact />
               <button
                 type="button"
                 onClick={() => setIsDark((d) => !d)}
@@ -1465,6 +1467,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <OfflineIndicator />
     </div>
   );
 }
