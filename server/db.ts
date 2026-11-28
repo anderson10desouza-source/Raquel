@@ -86,9 +86,26 @@ const VALID_MENU_IDS = new Set(MENU_ITEMS.map((item) => item.id));
 let cachedClient: SupabaseClient | null = null;
 let cachedSignature = '';
 
+export function resolveSupabaseUrl(): string {
+  return (
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    ''
+  ).trim();
+}
+
+export function resolveSupabaseSecretKey(): string {
+  return (
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    ''
+  ).trim();
+}
+
 function getSupabaseClient(): SupabaseClient | null {
-  const url = (process.env.SUPABASE_URL || '').trim();
-  const secretKey = (process.env.SUPABASE_SECRET_KEY || '').trim();
+  const url = resolveSupabaseUrl();
+  const secretKey = resolveSupabaseSecretKey();
   if (!url || !secretKey || !url.startsWith('https://')) {
     return null;
   }
@@ -1025,8 +1042,15 @@ export function getSupabasePublicConfig(): {
   supabaseUrl: string;
   supabasePublishableKey: string;
 } {
-  const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
-  const supabasePublishableKey = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+  const supabaseUrl = resolveSupabaseUrl();
+  const supabasePublishableKey = (
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
   if (!supabaseUrl.startsWith('https://') || !supabasePublishableKey) {
     return { supabaseUrl: '', supabasePublishableKey: '' };
   }
@@ -1096,7 +1120,7 @@ export async function verifySupabaseAccessToken(accessToken: string): Promise<{
 
 export function createSupabaseAuthClient(): SupabaseClient | null {
   const { supabaseUrl, supabasePublishableKey } = getSupabasePublicConfig();
-  const key = supabasePublishableKey || (process.env.SUPABASE_SECRET_KEY || '').trim();
+  const key = supabasePublishableKey || resolveSupabaseSecretKey();
   if (!supabaseUrl || !key) {
     return null;
   }

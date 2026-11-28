@@ -139,7 +139,7 @@ export function VendorView({
   }, [license.expiryDate]);
 
   useEffect(() => {
-    if (requestedTab === 'team' && !isAdmin) {
+    if (!isAdmin) {
       setActiveTab('orders');
     } else {
       setActiveTab(requestedTab);
@@ -214,7 +214,7 @@ export function VendorView({
   };
 
   const selectTab = (tab: 'orders' | 'menu' | 'team') => {
-    if (tab === 'team' && !isAdmin) return;
+    if (!isAdmin && tab !== 'orders') return;
     setActiveTab(tab);
     onTabChange?.(tab);
   };
@@ -402,10 +402,12 @@ export function VendorView({
           </div>
           <div className="min-w-0">
             <h1 className="font-display text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface tracking-tight uppercase leading-none truncate">
-              RAQUEL • VENDEDOR
+              {isAdmin ? 'RAQUEL • ADMINISTRAÇÃO' : 'RAQUEL • PEDIDOS'}
             </h1>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-              {isAdmin ? `Administrador: ${ADMIN_NAME}` : 'Vendedor'} • {displayAccount}
+              {isAdmin
+                ? `Administrador: ${ADMIN_NAME} • ${displayAccount}`
+                : 'Vendedora Raquel • Aplicativo e Pedidos'}
             </p>
           </div>
         </div>
@@ -455,250 +457,262 @@ export function VendorView({
             compactWidth ? '' : 'lg:col-span-5'
           }`}
         >
-          {/* Monthly Developer License Card */}
-          <section aria-label="Licença mensal do desenvolvedor">
-            <article className="rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-              <div className="flex items-start justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm">
-                  <div className="w-9 h-9 rounded-md bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-center shrink-0">
-                    <span
-                      className={`material-symbols-outlined text-[20px] ${
-                        license.isLocked
-                          ? 'text-light-error dark:text-dark-error'
-                          : 'text-success'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {license.isLocked ? 'lock' : 'verified_user'}
+          {/* Monthly Developer License Card (Full for Admin; Unlock-only / compact status for Vendedora) */}
+          {(isAdmin || license.isLocked) ? (
+            <section aria-label="Licença mensal do desenvolvedor">
+              <article className="rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+                <div className="flex items-start justify-between gap-gutter-sm">
+                  <div className="flex items-center gap-gutter-sm">
+                    <div className="w-9 h-9 rounded-md bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-center shrink-0">
+                      <span
+                        className={`material-symbols-outlined text-[20px] ${
+                          license.isLocked
+                            ? 'text-light-error dark:text-dark-error'
+                            : 'text-success'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {license.isLocked ? 'lock' : 'verified_user'}
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                        Licença Mensal
+                      </h2>
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {license.isLocked
+                          ? 'Licença mensal expirada ou bloqueada'
+                          : `Liberada pelo Administrador ${ADMIN_NAME}`}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center rounded-full px-gutter-md py-gutter-xs ${
+                      license.isLocked
+                        ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                        : 'bg-success text-on-success'
+                    }`}
+                  >
+                    <span className="font-label text-label-sm">
+                      {license.isLocked ? 'Bloqueada' : 'Ativa'}
                     </span>
-                  </div>
-                  <div>
-                    <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                      Licença Mensal
-                    </h2>
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {license.isLocked
-                        ? 'Licença mensal expirada ou bloqueada'
-                        : `Liberada pelo Administrador ${ADMIN_NAME}`}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`inline-flex items-center rounded-full px-gutter-md py-gutter-xs ${
-                    license.isLocked
-                      ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
-                      : 'bg-success text-on-success'
-                  }`}
-                >
-                  <span className="font-label text-label-sm">
-                    {license.isLocked ? 'Bloqueada' : 'Ativa'}
                   </span>
-                </span>
-              </div>
+                </div>
 
-              <div
-                className={`grid ${
-                  isAdmin ? 'grid-cols-2' : 'grid-cols-2'
-                } gap-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container p-gutter-md`}
-              >
-                <div>
-                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
-                    Vencimento
-                  </span>
-                  <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                    {license.expiryDate}
-                  </span>
-                </div>
-                {isAdmin ? (
+                <div className="grid grid-cols-2 gap-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container p-gutter-md">
                   <div>
                     <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
-                      Senha mensal
-                    </span>
-                    <span className="font-mono text-mono-md text-accent tabular-nums break-all">
-                      {license.currentKey
-                        ? licenseKeyInDb
-                          ? 'Definida (Painel)'
-                          : 'Ativa (Secrets)'
-                        : 'Não definida'}
-                    </span>
-                  </div>
-                ) : (
-                  <div>
-                    <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
-                      Data e hora atual
+                      Vencimento
                     </span>
                     <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                      {license.expiryDate}
+                    </span>
+                  </div>
+                  {isAdmin ? (
+                    <div>
+                      <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
+                        Senha mensal
+                      </span>
+                      <span className="font-mono text-mono-md text-accent tabular-nums break-all">
+                        {license.currentKey
+                          ? licenseKeyInDb
+                            ? 'Definida (Painel)'
+                            : 'Ativa (Secrets)'
+                          : 'Não definida'}
+                      </span>
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
+                        Data e hora atual
+                      </span>
+                      <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                        {nowLabel}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {isAdmin && (
+                  <div className="flex items-center justify-between text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span>Data e hora atual</span>
+                    <span className="font-mono text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
                       {nowLabel}
                     </span>
                   </div>
                 )}
-              </div>
 
-              {isAdmin && (
-                <div className="flex items-center justify-between text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  <span>Data e hora atual</span>
-                  <span className="font-mono text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                    {nowLabel}
-                  </span>
-                </div>
-              )}
-
-              {isAdmin ? (
-                <div className="flex flex-col gap-gutter-sm">
+                {isAdmin ? (
+                  <div className="flex flex-col gap-gutter-sm">
+                    <div className="flex flex-col gap-gutter-xs">
+                      <label
+                        htmlFor="admin-license-key"
+                        className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                      >
+                        Senha de liberação mensal (acesso da Vendedora)
+                      </label>
+                      <input
+                        id="admin-license-key"
+                        type="text"
+                        maxLength={40}
+                        value={adminKeyInput}
+                        onChange={(e) => {
+                          setAdminKeyInput(e.target.value);
+                          if (adminLicenseMsg) setAdminLicenseMsg(null);
+                        }}
+                        placeholder="Crie a senha mensal de liberação"
+                        className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                      />
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        Única senha exigida para a vendedora acessar o aplicativo e os pedidos.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-gutter-sm">
+                      <div className="flex flex-col gap-gutter-xs">
+                        <label
+                          htmlFor="admin-license-date"
+                          className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                        >
+                          Data do vencimento
+                        </label>
+                        <input
+                          id="admin-license-date"
+                          type="text"
+                          maxLength={10}
+                          value={adminDateInput}
+                          onChange={(e) => {
+                            setAdminDateInput(e.target.value);
+                            if (adminLicenseMsg) setAdminLicenseMsg(null);
+                          }}
+                          placeholder="DD/MM/AAAA"
+                          className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-gutter-xs">
+                        <label
+                          htmlFor="admin-license-time"
+                          className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                        >
+                          Hora do vencimento
+                        </label>
+                        <input
+                          id="admin-license-time"
+                          type="text"
+                          maxLength={5}
+                          value={adminTimeInput}
+                          onChange={(e) => {
+                            setAdminTimeInput(e.target.value);
+                            if (adminLicenseMsg) setAdminLicenseMsg(null);
+                          }}
+                          placeholder="HH:mm"
+                          className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveAdminConfig()}
+                      className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label text-label-lg transition-transform duration-150 active:scale-95 hover:opacity-90 cursor-pointer"
+                    >
+                      Salvar senha mensal e vencimento
+                    </button>
+                    {licenseKeyInDb && onClearLicenseKeyOverride && (
+                      <button
+                        type="button"
+                        onClick={() => void handleClearLicenseOverrideClick()}
+                        className="text-left font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant underline cursor-pointer"
+                      >
+                        Usar senha dos Secrets do AI Studio (remover senha salva aqui)
+                      </button>
+                    )}
+                    {adminLicenseMsg && (
+                      <p
+                        className={`font-body text-body-sm ${
+                          adminLicenseMsg.type === 'success'
+                            ? 'text-success'
+                            : 'text-light-error dark:text-dark-error'
+                        }`}
+                      >
+                        {adminLicenseMsg.text}
+                      </p>
+                    )}
+                  </div>
+                ) : (
                   <div className="flex flex-col gap-gutter-xs">
                     <label
-                      htmlFor="admin-license-key"
+                      htmlFor="dev-password-input"
                       className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                     >
-                      Senha de liberação mensal (acesso do Vendedor)
+                      Senha de liberação mensal (Admin. {ADMIN_NAME})
                     </label>
-                    <input
-                      id="admin-license-key"
-                      type="text"
-                      maxLength={40}
-                      value={adminKeyInput}
-                      onChange={(e) => {
-                        setAdminKeyInput(e.target.value);
-                        if (adminLicenseMsg) setAdminLicenseMsg(null);
-                      }}
-                      placeholder="Crie a senha mensal de liberação"
-                      className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
-                    />
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Única senha exigida para entrar no Painel do Vendedor.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-gutter-sm">
-                    <div className="flex flex-col gap-gutter-xs">
-                      <label
-                        htmlFor="admin-license-date"
-                        className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                      >
-                        Data do vencimento
-                      </label>
+                    <div className="flex items-center gap-gutter-sm">
                       <input
-                        id="admin-license-date"
+                        id="dev-password-input"
                         type="text"
-                        maxLength={10}
-                        value={adminDateInput}
+                        maxLength={40}
+                        value={passwordInput}
                         onChange={(e) => {
-                          setAdminDateInput(e.target.value);
-                          if (adminLicenseMsg) setAdminLicenseMsg(null);
+                          setPasswordInput(e.target.value);
+                          if (vendorStatusMsg) setVendorStatusMsg(null);
                         }}
-                        placeholder="DD/MM/AAAA"
-                        className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                        placeholder="Digite a senha de liberação"
+                        className="flex-1 min-w-0 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase placeholder:normal-case placeholder:font-body placeholder:text-body-sm placeholder:text-light-outline dark:placeholder:text-dark-outline focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                       />
-                    </div>
-                    <div className="flex flex-col gap-gutter-xs">
-                      <label
-                        htmlFor="admin-license-time"
-                        className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                      <button
+                        type="button"
+                        onClick={() => void handleValidateVendorKey()}
+                        className="shrink-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label transition-transform duration-150 active:scale-95 hover:opacity-90 cursor-pointer"
                       >
-                        Hora do vencimento
-                      </label>
-                      <input
-                        id="admin-license-time"
-                        type="text"
-                        maxLength={5}
-                        value={adminTimeInput}
-                        onChange={(e) => {
-                          setAdminTimeInput(e.target.value);
-                          if (adminLicenseMsg) setAdminLicenseMsg(null);
-                        }}
-                        placeholder="HH:mm"
-                        className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
-                      />
+                        <span className="text-label-lg">Liberar</span>
+                      </button>
                     </div>
+                    {vendorStatusMsg && (
+                      <p
+                        className={`font-body text-body-sm ${
+                          vendorStatusMsg.type === 'success'
+                            ? 'text-success'
+                            : 'text-light-error dark:text-dark-error'
+                        }`}
+                      >
+                        {vendorStatusMsg.text}
+                      </p>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveAdminConfig()}
-                    className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label text-label-lg transition-transform duration-150 active:scale-95 hover:opacity-90 cursor-pointer"
-                  >
-                    Salvar senha mensal e vencimento
-                  </button>
-                  {licenseKeyInDb && onClearLicenseKeyOverride && (
-                    <button
-                      type="button"
-                      onClick={() => void handleClearLicenseOverrideClick()}
-                      className="text-left font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant underline cursor-pointer"
-                    >
-                      Usar senha dos Secrets do AI Studio (remover senha salva aqui)
-                    </button>
-                  )}
-                  {adminLicenseMsg && (
-                    <p
-                      className={`font-body text-body-sm ${
-                        adminLicenseMsg.type === 'success'
-                          ? 'text-success'
-                          : 'text-light-error dark:text-dark-error'
-                      }`}
-                    >
-                      {adminLicenseMsg.text}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="flex flex-col gap-gutter-xs">
-                  <label
-                    htmlFor="dev-password-input"
-                    className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                  >
-                    Senha de liberação mensal (Admin. {ADMIN_NAME})
-                  </label>
-                  <div className="flex items-center gap-gutter-sm">
-                    <input
-                      id="dev-password-input"
-                      type="text"
-                      maxLength={40}
-                      value={passwordInput}
-                      onChange={(e) => {
-                        setPasswordInput(e.target.value);
-                        if (vendorStatusMsg) setVendorStatusMsg(null);
-                      }}
-                      placeholder="Digite a senha do administrador"
-                      className="flex-1 min-w-0 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase placeholder:normal-case placeholder:font-body placeholder:text-body-sm placeholder:text-light-outline dark:placeholder:text-dark-outline focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleValidateVendorKey()}
-                      className="shrink-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label transition-transform duration-150 active:scale-95 hover:opacity-90 cursor-pointer"
-                    >
-                      <span className="text-label-lg">Liberar</span>
-                    </button>
-                  </div>
-                  {vendorStatusMsg && (
-                    <p
-                      className={`font-body text-body-sm ${
-                        vendorStatusMsg.type === 'success'
-                          ? 'text-success'
-                          : 'text-light-error dark:text-dark-error'
-                      }`}
-                    >
-                      {vendorStatusMsg.text}
-                    </p>
-                  )}
-                </div>
-              )}
+                )}
 
-              <div className="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
-                <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Testar estado de vencimento
+                {isAdmin && (
+                  <div className="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+                    <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Testar estado de vencimento
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVendorStatusMsg(null);
+                        setAdminLicenseMsg(null);
+                        void onToggleLockSim();
+                      }}
+                      className="font-label text-label-sm text-accent underline underline-offset-2 cursor-pointer"
+                    >
+                      {license.isLocked ? 'Voltar para ativa' : 'Simular bloqueio'}
+                    </button>
+                  </div>
+                )}
+              </article>
+            </section>
+          ) : (
+            <div className="rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="material-symbols-outlined text-[18px] text-success shrink-0" aria-hidden="true">
+                  verified_user
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVendorStatusMsg(null);
-                    setAdminLicenseMsg(null);
-                    void onToggleLockSim();
-                  }}
-                  className="font-label text-label-sm text-accent underline underline-offset-2 cursor-pointer"
-                >
-                  {license.isLocked ? 'Voltar para ativa' : 'Simular bloqueio'}
-                </button>
+                <span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                  Acesso liberado até <strong className="font-mono">{license.expiryDate}</strong>
+                </span>
               </div>
-            </article>
-          </section>
+              <span className="font-label text-label-sm text-success shrink-0">Ativa</span>
+            </div>
+          )}
 
           {/* Today Metrics */}
           <section aria-label="Resumo de hoje" className="flex flex-col gap-gutter-sm">
@@ -717,120 +731,138 @@ export function VendorView({
                 </span>
               </article>
 
-              <article className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
-                <div className="flex items-center justify-between">
-                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Faturamento
+              {isAdmin ? (
+                <article className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+                  <div className="flex items-center justify-between">
+                    <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Faturamento
+                    </span>
+                    <span className="material-symbols-outlined text-[18px] text-success" aria-hidden="true">
+                      payments
+                    </span>
+                  </div>
+                  <span className="font-headline text-headline-lg-mobile text-accent tabular-nums">
+                    {formatBRL(revenueToday)}
                   </span>
-                  <span className="material-symbols-outlined text-[18px] text-success" aria-hidden="true">
-                    payments
+                </article>
+              ) : (
+                <article className="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+                  <div className="flex items-center justify-between">
+                    <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Em andamento
+                    </span>
+                    <span className="material-symbols-outlined text-[18px] text-success" aria-hidden="true">
+                      pending_actions
+                    </span>
+                  </div>
+                  <span className="font-headline text-headline-lg-mobile text-accent tabular-nums">
+                    {activeOrdersCount}
                   </span>
-                </div>
-                <span className="font-headline text-headline-lg-mobile text-accent tabular-nums">
-                  {formatBRL(revenueToday)}
-                </span>
-              </article>
+                </article>
+              )}
             </div>
 
-            {!confirmingResetMetrics ? (
-              <div className="flex items-center justify-end">
-                <button
-                  type="button"
-                  disabled={ordersToday === 0 && revenueToday === 0 && orders.length === 0}
-                  onClick={() => {
-                    setResetMetricsError('');
-                    setConfirmingResetMetrics(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                    restart_alt
-                  </span>
-                  <span>Zerar pedidos e faturamento</span>
-                </button>
-              </div>
-            ) : (
-              <div className="rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-2">
-                <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-                  Isso zera o número de pedidos, o faturamento e limpa os pedidos atuais. Deseja continuar?
-                </p>
-                {resetMetricsError && (
-                  <p className="font-body text-body-sm text-light-error dark:text-dark-error">
-                    {resetMetricsError}
-                  </p>
-                )}
-                <div className="flex items-center justify-end gap-2">
+            {isAdmin && (
+              !confirmingResetMetrics ? (
+                <div className="flex items-center justify-end">
                   <button
                     type="button"
-                    disabled={resettingMetrics}
+                    disabled={ordersToday === 0 && revenueToday === 0 && orders.length === 0}
                     onClick={() => {
-                      setConfirmingResetMetrics(false);
                       setResetMetricsError('');
+                      setConfirmingResetMetrics(true);
                     }}
-                    className="rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-1.5 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={resettingMetrics}
-                    onClick={() => void handleConfirmResetMetrics()}
-                    className="rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-3.5 py-1.5 font-label text-label-sm cursor-pointer hover:opacity-90 disabled:opacity-50"
-                  >
-                    {resettingMetrics ? 'Zerando...' : 'Confirmar zerar'}
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                      restart_alt
+                    </span>
+                    <span>Zerar pedidos e faturamento</span>
                   </button>
                 </div>
-              </div>
+              ) : (
+                <div className="rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-2">
+                  <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    Isso zera o número de pedidos, o faturamento e limpa os pedidos atuais. Deseja continuar?
+                  </p>
+                  {resetMetricsError && (
+                    <p className="font-body text-body-sm text-light-error dark:text-dark-error">
+                      {resetMetricsError}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={resettingMetrics}
+                      onClick={() => {
+                        setConfirmingResetMetrics(false);
+                        setResetMetricsError('');
+                      }}
+                      className="rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-1.5 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resettingMetrics}
+                      onClick={() => void handleConfirmResetMetrics()}
+                      className="rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-3.5 py-1.5 font-label text-label-sm cursor-pointer hover:opacity-90 disabled:opacity-50"
+                    >
+                      {resettingMetrics ? 'Zerando...' : 'Confirmar zerar'}
+                    </button>
+                  </div>
+                </div>
+              )
             )}
           </section>
         </div>
 
-        {/* Right Column on Desktop: Vendor Tabs */}
+        {/* Right Column on Desktop: Tabs (Admin) or Pedidos header (Vendedora) */}
         <section
-          aria-label="Gestão de pedidos e cardápio"
+          aria-label={isAdmin ? 'Gestão de pedidos e cardápio' : 'Pedidos do aplicativo'}
           className={`flex flex-col gap-gutter-md relative ${
             compactWidth ? '' : 'lg:col-span-7'
           }`}
         >
-          <div className="w-full">
-            <div
-              role="tablist"
-              aria-label="Seções do vendedor"
-              className={`grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} gap-gutter-sm`}
-            >
-              <button
-                type="button"
-                role="tab"
-                id="tab-orders"
-                aria-selected={activeTab === 'orders'}
-                aria-controls="panel-orders"
-                tabIndex={activeTab === 'orders' ? 0 : -1}
-                onClick={() => selectTab('orders')}
-                className={`rounded-full px-gutter-md py-gutter-sm font-label cursor-pointer transition-colors whitespace-nowrap ${
-                  activeTab === 'orders'
-                    ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
-                    : 'bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                }`}
+          {isAdmin ? (
+            <div className="w-full">
+              <div
+                role="tablist"
+                aria-label="Seções do administrador"
+                className="grid grid-cols-3 gap-gutter-sm"
               >
-                <span className="text-label-lg">Recebidos ({activeOrdersCount})</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-menu-mgmt"
-                aria-selected={activeTab === 'menu'}
-                aria-controls="panel-menu"
-                tabIndex={activeTab === 'menu' ? 0 : -1}
-                onClick={() => selectTab('menu')}
-                className={`rounded-full px-gutter-md py-gutter-sm font-label cursor-pointer transition-colors whitespace-nowrap ${
-                  activeTab === 'menu'
-                    ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
-                    : 'bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                }`}
-              >
-                <span className="text-label-lg">Cardápio</span>
-              </button>
-              {isAdmin && (
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-orders"
+                  aria-selected={activeTab === 'orders'}
+                  aria-controls="panel-orders"
+                  tabIndex={activeTab === 'orders' ? 0 : -1}
+                  onClick={() => selectTab('orders')}
+                  className={`rounded-full px-gutter-md py-gutter-sm font-label cursor-pointer transition-colors whitespace-nowrap ${
+                    activeTab === 'orders'
+                      ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                      : 'bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  }`}
+                >
+                  <span className="text-label-lg">Recebidos ({activeOrdersCount})</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-menu-mgmt"
+                  aria-selected={activeTab === 'menu'}
+                  aria-controls="panel-menu"
+                  tabIndex={activeTab === 'menu' ? 0 : -1}
+                  onClick={() => selectTab('menu')}
+                  className={`rounded-full px-gutter-md py-gutter-sm font-label cursor-pointer transition-colors whitespace-nowrap ${
+                    activeTab === 'menu'
+                      ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                      : 'bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  }`}
+                >
+                  <span className="text-label-lg">Cardápio</span>
+                </button>
                 <button
                   type="button"
                   role="tab"
@@ -847,9 +879,15 @@ export function VendorView({
                 >
                   <span className="text-label-lg">Admin • {ADMIN_NAME}</span>
                 </button>
-              )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface uppercase">
+                Pedidos ({activeOrdersCount})
+              </h2>
+            </div>
+          )}
 
           {/* Locked Overlay Notice */}
           {license.isLocked && activeTab !== 'team' && (
@@ -1228,8 +1266,8 @@ export function VendorView({
             </div>
           )}
 
-          {/* Panel: Cardápio */}
-          {activeTab === 'menu' && (
+          {/* Panel: Cardápio (Somente Administrador) */}
+          {isAdmin && activeTab === 'menu' && (
             <div
               role="tabpanel"
               id="panel-menu"

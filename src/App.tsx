@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MenuView } from './components/MenuView';
 import { VendorView } from './components/VendorView';
 import {
+  ADMIN_EMAIL,
   ADMIN_NAME,
   INITIAL_CART,
   INITIAL_LICENSE,
@@ -23,6 +24,40 @@ type ActiveScreen = 'menu' | 'vendor' | 'split';
 const CART_STORAGE_KEY = 'raquel_hamburgueria_cart_v2';
 const LEGACY_CART_STORAGE_KEY = 'raquel_hamburgueria_cart_v1';
 const SOUND_STORAGE_KEY = 'raquel_hamburgueria_sound_v1';
+const ACTIVE_SCREEN_STORAGE_KEY = 'raquel_hamburgueria_screen_v1';
+
+class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+function loadSavedScreen(): ActiveScreen {
+  try {
+    const raw = localStorage.getItem(ACTIVE_SCREEN_STORAGE_KEY);
+    if (raw === 'menu' || raw === 'vendor' || raw === 'split') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage read issues
+  }
+  return 'vendor';
+}
+
+function saveActiveScreen(screen: ActiveScreen | null): void {
+  try {
+    if (screen) {
+      localStorage.setItem(ACTIVE_SCREEN_STORAGE_KEY, screen);
+    } else {
+      localStorage.removeItem(ACTIVE_SCREEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage write issues
+  }
+}
 
 function loadInitialCart(): Record<string, number> {
   try {
@@ -87,7 +122,7 @@ export default function App() {
   const [isDark, setIsDark] = useState(true);
   const [cart, setCart] = useState<Record<string, number>>(loadInitialCart);
 
-  // Server-backed session state held strictly in memory (never in localStorage)
+  // Server-backed session state: token kept strictly in memory alongside server HttpOnly cookie
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole>('cliente');
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -99,6 +134,7 @@ export default function App() {
     url: string;
     publishableKey: string;
   } | null>(null);
+  const [supabaseConfigured, setSupabaseConfigured] = useState(true);
   const [vendorPasswordConfigured, setVendorPasswordConfigured] = useState(true);
   const [adminVendorPasswordSet, setAdminVendorPasswordSet] = useState(false);
   const [licenseKeyInDb, setLicenseKeyInDb] = useState(false);
@@ -130,6 +166,7 @@ export default function App() {
   const authTokenRef = useRef<string | null>(authToken);
 
   const isStaff = userRole === 'vendedor' || userRole === 'administrador';
+  const isStaffRef = useRef(isStaff);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -138,6 +175,10 @@ export default function App() {
   useEffect(() => {
     authTokenRef.current = authToken;
   }, [authToken]);
+
+  useEffect(() => {
+    isStaffRef.current = isStaff;
+  }, [isStaff]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -159,6 +200,8 @@ export default function App() {
   useEffect(() => {
     if (!isStaff && screen !== 'menu') {
       setScreen('menu');
+    } else if (isStaff) {
+      saveActiveScreen(screen);
     }
   }, [isStaff, screen]);
 
@@ -174,24 +217,62 @@ export default function App() {
       if (init.body && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
       }
+      headers.set('X-Requested-With', 'XMLHttpRequest');
       const tokenToUse = overrideToken !== undefined ? overrideToken : authTokenRef.current;
       if (tokenToUse) {
         headers.set('Authorization', `Bearer ${tokenToUse}`);
       }
-      const res = await fetch(url, { ...init, headers });
+      const res = await fetch(url, {
+        ...init,
+        headers,
+        credentials: 'same-origin',
+      });
       const contentType = res.headers.get('content-type') || '';
       const isJson = contentType.includes('application/json');
       const payload = isJson ? ((await res.json().catch(() => ({}))) as T & { error?: string }) : ({} as T & { error?: string });
       if (!res.ok) {
-        throw new Error(payload.error || 'Erro ao comunicar com o servidor.');
+        throw new ApiError(payload.error || 'Erro ao comunicar com o servidor.', res.status);
       }
       if (!isJson) {
-        throw new Error('Resposta inesperada do servidor.');
+        throw new ApiError('Resposta inesperada do servidor.', res.status);
       }
       return payload;
     },
     [],
   );
+
+  const applyStaffSession = useCallback(
+    (
+      token: string | null,
+      role: 'vendedor' | 'administrador',
+      displayLabel: string,
+      targetScreen: ActiveScreen = 'vendor',
+      preferredVendorTab?: 'orders' | 'menu' | 'team',
+    ) => {
+      authTokenRef.current = token;
+      isStaffRef.current = true;
+      setAuthToken(token);
+      setUserRole(role);
+      setUserEmail(displayLabel);
+      saveActiveScreen(targetScreen);
+      setVendorTabRequest(
+        role === 'administrador' ? preferredVendorTab || 'team' : 'orders',
+      );
+      setScreen(targetScreen);
+    },
+    [],
+  );
+
+  const clearStaffSession = useCallback(() => {
+    authTokenRef.current = null;
+    isStaffRef.current = false;
+    setAuthToken(null);
+    setUserRole('cliente');
+    setUserEmail(null);
+    setVendorTabRequest('orders');
+    setScreen('menu');
+    saveActiveScreen(null);
+  }, []);
 
   const refreshAuthStatus = useCallback(async () => {
     try {
@@ -206,6 +287,7 @@ export default function App() {
         envLicenseKeyConfigured?: boolean;
         adminPasswordConfigured?: boolean;
       }>('/api/auth/status', {}, null);
+      setSupabaseConfigured(Boolean(status.supabaseConfigured));
       setVendorPasswordConfigured(Boolean(status.vendorPasswordConfigured));
       setAdminVendorPasswordSet(Boolean(status.adminVendorPasswordSet));
       setLicenseKeyInDb(Boolean(status.licenseKeyInDb));
@@ -272,12 +354,45 @@ export default function App() {
     };
   }, [refreshAuthStatus, refreshPublicStore]);
 
+  // Restore persisted Vendor/Admin session once on startup via HttpOnly cookie
+  useEffect(() => {
+    let cancelled = false;
+    void apiFetch<{
+      authenticated: boolean;
+      role?: 'vendedor' | 'administrador';
+      name?: string;
+      identifier?: string;
+    }>('/api/auth/session', {}, null)
+      .then((data) => {
+        if (cancelled || !data.authenticated || !data.role) return;
+        const savedScreen = loadSavedScreen();
+        const label =
+          data.role === 'administrador'
+            ? data.identifier || ADMIN_EMAIL
+            : data.name || 'Vendedora Raquel';
+        applyStaffSession(
+          null,
+          data.role,
+          label,
+          savedScreen,
+          data.role === 'administrador' ? 'team' : 'orders',
+        );
+      })
+      .catch(() => {
+        // Ignore transient network errors on initial session check
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiFetch, applyStaffSession]);
+
   // Restore Supabase Auth Admin/Staff session on page load or recovery callback
   useEffect(() => {
     if (!supabaseClient) return;
 
     const exchangeSession = async (accessToken: string | undefined) => {
-      if (!accessToken || authTokenRef.current) return;
+      if (!accessToken || isStaffRef.current) return;
       try {
         const data = await apiFetch<{
           token: string;
@@ -291,9 +406,13 @@ export default function App() {
           },
           null,
         );
-        setAuthToken(data.token);
-        setUserRole(data.role);
-        setUserEmail(data.email);
+        applyStaffSession(
+          data.token,
+          data.role,
+          data.email,
+          loadSavedScreen(),
+          data.role === 'administrador' ? 'team' : 'orders',
+        );
       } catch {
         // Non-staff or unverified session stays as cliente
       }
@@ -318,7 +437,7 @@ export default function App() {
     return () => {
       subscription.unsubscribe();
     };
-  }, [apiFetch, supabaseClient]);
+  }, [apiFetch, applyStaffSession, supabaseClient]);
 
   const processIncomingOrders = useCallback((list: Order[]) => {
     const safeList = Array.isArray(list) ? list : [];
@@ -362,7 +481,7 @@ export default function App() {
   }, []);
 
   const refreshStaffData = useCallback(async () => {
-    if (!authTokenRef.current || !isStaff) return;
+    if (!isStaff) return;
     try {
       const [priv, ordersRes] = await Promise.all([
         apiFetch<{
@@ -384,17 +503,18 @@ export default function App() {
         setStaffRoles(Array.isArray(rolesRes?.staffRoles) ? rolesRes.staffRoles : []);
       }
     } catch (error) {
-      if (error instanceof Error && error.message.includes('Sessão expirada')) {
-        setAuthToken(null);
-        setUserRole('cliente');
-        setUserEmail(null);
+      if (
+        (error instanceof ApiError && (error.status === 401 || error.status === 403)) ||
+        (error instanceof Error && error.message.includes('Sessão expirada'))
+      ) {
+        clearStaffSession();
       }
     }
-  }, [apiFetch, isStaff, processIncomingOrders, userRole]);
+  }, [apiFetch, clearStaffSession, isStaff, processIncomingOrders, userRole]);
 
   // Poll staff orders & store private info when logged into Painel do Vendedor / Admin
   useEffect(() => {
-    if (!isStaff || !authToken) {
+    if (!isStaff) {
       setOrders([]);
       setStaffRoles([]);
       setLatestIncomingOrder(null);
@@ -470,11 +590,7 @@ export default function App() {
       },
       null,
     );
-    setAuthToken(data.token);
-    setUserRole(data.role);
-    setUserEmail(data.email);
-    setVendorTabRequest(data.role === 'administrador' ? 'team' : 'orders');
-    setScreen('vendor');
+    applyStaffSession(data.token, data.role, data.email, 'vendor');
     return true;
   };
 
@@ -498,11 +614,7 @@ export default function App() {
         },
         null,
       );
-      setAuthToken(data.token);
-      setUserRole(data.role);
-      setUserEmail(data.email);
-      setVendorTabRequest(data.role === 'administrador' ? 'team' : 'orders');
-      setScreen('vendor');
+      applyStaffSession(data.token, data.role, data.email, 'vendor');
       return true;
     } catch (error) {
       setAuthError(
@@ -542,11 +654,7 @@ export default function App() {
       );
 
       if (data.token && data.role && data.email) {
-        setAuthToken(data.token);
-        setUserRole(data.role);
-        setUserEmail(data.email);
-        setVendorTabRequest(data.role === 'administrador' ? 'team' : 'orders');
-        setScreen('vendor');
+        applyStaffSession(data.token, data.role, data.email, 'vendor');
         return true;
       }
 
@@ -647,15 +755,44 @@ export default function App() {
         },
         null,
       );
-      setAuthToken(data.token);
-      setUserRole('administrador');
-      setUserEmail(data.email);
-      setVendorTabRequest('team');
-      setScreen('vendor');
+      applyStaffSession(data.token, 'administrador', data.email, 'vendor', 'team');
       return true;
     } catch (error) {
       setAuthError(
         error instanceof Error ? error.message : 'Senha do Administrador incorreta.',
+      );
+      void refreshAuthStatus();
+      return false;
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleBootstrapAdminPassword = async (password: string): Promise<boolean> => {
+    setAuthError('');
+    setAdminNotice('');
+    setAuthLoading(true);
+    try {
+      const data = await apiFetch<{
+        token: string;
+        role: 'administrador';
+        email: string;
+      }>(
+        '/api/auth/admin-bootstrap',
+        {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        },
+        null,
+      );
+      setAdminPasswordConfigured(true);
+      applyStaffSession(data.token, 'administrador', data.email, 'vendor', 'team');
+      return true;
+    } catch (error) {
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível criar a senha inicial do Administrador.',
       );
       void refreshAuthStatus();
       return false;
@@ -681,11 +818,14 @@ export default function App() {
         },
         null,
       );
-      setAuthToken(data.token);
-      setUserRole('vendedor');
-      setUserEmail('Painel do Vendedor');
-      setVendorTabRequest('orders');
-      setScreen('vendor');
+      applyStaffSession(
+        data.token,
+        'vendedor',
+        data.name || 'Vendedora Raquel',
+        'vendor',
+        'orders',
+      );
+      void refreshPublicStore();
       return true;
     } catch (error) {
       setAuthError(
@@ -699,13 +839,14 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
-    setAuthToken(null);
-    setUserRole('cliente');
-    setUserEmail(null);
+    clearStaffSession();
     setAdminNotice('');
     setPasswordRecoveryMode(false);
-    setVendorTabRequest('orders');
-    setScreen('menu');
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' }, null);
+    } catch {
+      // Ignore logout network error
+    }
     try {
       if (supabaseClient) {
         await supabaseClient.auth.signOut();
@@ -747,7 +888,7 @@ export default function App() {
   };
 
   const handleToggleLockSim = async () => {
-    if (!isStaff) return;
+    if (userRole !== 'administrador') return;
     const pub = await apiFetch<{
       storeOpen: boolean;
       isLocked: boolean;
@@ -880,14 +1021,14 @@ export default function App() {
       }),
     });
     setCart({});
-    if (isStaff && authTokenRef.current) {
+    if (isStaff) {
       void refreshStaffData();
     }
     return data.order.id;
   };
 
   const handleResetMetrics = async () => {
-    if (!isStaff) return;
+    if (userRole !== 'administrador') return;
     const data = await apiFetch<{
       private: { currentKey: string; ordersTodayBase: number; revenueTodayBase: number };
       orders: Order[];
@@ -912,7 +1053,7 @@ export default function App() {
   };
 
   const handleToggleItemAvailability = async (itemId: string) => {
-    if (!isStaff) return;
+    if (userRole !== 'administrador') return;
     const exists = pausedIds.includes(itemId);
     const nextPaused = exists
       ? pausedIds.filter((id) => id !== itemId)
@@ -1026,7 +1167,7 @@ export default function App() {
         >
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
             <span className="font-display text-title-lg uppercase tracking-tight text-light-on-surface dark:text-dark-on-surface whitespace-nowrap shrink-0 hidden sm:inline">
-              Raquel • {userRole === 'administrador' ? `Admin. ${ADMIN_NAME}` : 'Vendedor'}
+              Raquel • {userRole === 'administrador' ? `Admin. ${ADMIN_NAME}` : 'Vendedora Raquel'}
             </span>
 
             <div className="flex items-center gap-1 p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant mx-auto sm:mx-0 overflow-x-auto no-scrollbar">
@@ -1042,7 +1183,7 @@ export default function App() {
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   restaurant_menu
                 </span>
-                <span>Cardápio Digital</span>
+                <span>{userRole === 'administrador' ? 'Cardápio Digital' : 'Aplicativo'}</span>
               </button>
 
               <button
@@ -1058,10 +1199,10 @@ export default function App() {
                 }`}
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  storefront
+                  receipt_long
                 </span>
                 <span>
-                  Painel do Vendedor{pendingOrdersCount > 0 ? ` (${pendingOrdersCount})` : ''}
+                  Pedidos{pendingOrdersCount > 0 ? ` (${pendingOrdersCount})` : ''}
                 </span>
               </button>
 
@@ -1198,8 +1339,10 @@ export default function App() {
           passwordRecoveryMode={passwordRecoveryMode}
           vendorPasswordConfigured={vendorPasswordConfigured}
           adminPasswordConfigured={adminPasswordConfigured}
+          supabaseConfigured={supabaseConfigured}
           onSignInAdmin={handleSignInAdmin}
           onSignInAdminPassword={handleSignInAdminPassword}
+          onBootstrapAdminPassword={handleBootstrapAdminPassword}
           onSignUpAdmin={handleSignUpAdmin}
           onResetAdminPassword={handleResetAdminPassword}
           onCompletePasswordRecovery={handleCompletePasswordRecovery}
@@ -1269,8 +1412,10 @@ export default function App() {
               passwordRecoveryMode={passwordRecoveryMode}
               vendorPasswordConfigured={vendorPasswordConfigured}
               adminPasswordConfigured={adminPasswordConfigured}
+              supabaseConfigured={supabaseConfigured}
               onSignInAdmin={handleSignInAdmin}
               onSignInAdminPassword={handleSignInAdminPassword}
+              onBootstrapAdminPassword={handleBootstrapAdminPassword}
               onSignUpAdmin={handleSignUpAdmin}
               onResetAdminPassword={handleResetAdminPassword}
               onCompletePasswordRecovery={handleCompletePasswordRecovery}

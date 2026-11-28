@@ -56,8 +56,10 @@ interface MenuViewProps {
   passwordRecoveryMode: boolean;
   vendorPasswordConfigured: boolean;
   adminPasswordConfigured: boolean;
+  supabaseConfigured: boolean;
   onSignInAdmin: (email: string, password: string) => Promise<boolean>;
   onSignInAdminPassword: (password: string) => Promise<boolean>;
+  onBootstrapAdminPassword: (password: string) => Promise<boolean>;
   onSignUpAdmin: (email: string, password: string) => Promise<boolean>;
   onResetAdminPassword: (email: string) => Promise<void>;
   onCompletePasswordRecovery: (newPassword: string) => Promise<boolean>;
@@ -84,8 +86,10 @@ export function MenuView({
   passwordRecoveryMode,
   vendorPasswordConfigured,
   adminPasswordConfigured,
+  supabaseConfigured,
   onSignInAdmin,
   onSignInAdminPassword,
+  onBootstrapAdminPassword,
   onSignUpAdmin,
   onResetAdminPassword,
   onCompletePasswordRecovery,
@@ -801,7 +805,13 @@ export function MenuView({
             <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
               lock
             </span>
-            <span>{isStaff ? 'Acessar Painel do Vendedor' : 'Área do Vendedor / Admin'}</span>
+            <span>
+              {isStaff
+                ? isAdmin
+                  ? 'Acessar Painel Admin'
+                  : 'Acessar Pedidos'
+                : 'Área da Vendedora / Admin'}
+            </span>
           </button>
         </footer>
       </main>
@@ -1380,92 +1390,94 @@ export function MenuView({
                   <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     Conectado como{' '}
                     <strong className="text-light-on-surface dark:text-dark-on-surface">
-                      {isAdmin ? `Administrador: ${ADMIN_NAME}` : 'Vendedor'}
+                      {isAdmin ? `Administrador: ${ADMIN_NAME}` : 'Vendedora Raquel'}
                     </strong>
                   </span>
                   <span className="font-mono text-body-sm text-accent truncate">
-                    {userEmail}
+                    {isAdmin ? userEmail : 'Acesso ao aplicativo e pedidos'}
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-gutter-xs">
-                  <label
-                    htmlFor="license-key-input"
-                    className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                  >
-                    {isAdmin
-                      ? `Senha de liberação mensal (Admin. ${ADMIN_NAME})`
-                      : `Senha de liberação mensal (Admin. ${ADMIN_NAME})`}
-                  </label>
-                  <input
-                    id="license-key-input"
-                    type="text"
-                    maxLength={40}
-                    value={licenseInput}
-                    onChange={(e) => setLicenseInput(e.target.value)}
-                    placeholder="Digite a senha de liberação"
-                    className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
-                  />
-                </div>
-
-                {isAdmin && (
-                  <div className="grid grid-cols-2 gap-gutter-sm">
+                {(isAdmin || license.isLocked) && (
+                  <>
                     <div className="flex flex-col gap-gutter-xs">
                       <label
-                        htmlFor="modal-admin-date"
+                        htmlFor="license-key-input"
                         className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                       >
-                        Data do vencimento
+                        Senha de liberação mensal (Admin. {ADMIN_NAME})
                       </label>
                       <input
-                        id="modal-admin-date"
+                        id="license-key-input"
                         type="text"
-                        maxLength={10}
-                        value={adminDateInput}
-                        onChange={(e) => setAdminDateInput(e.target.value)}
-                        placeholder="DD/MM/AAAA"
-                        className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                        maxLength={40}
+                        value={licenseInput}
+                        onChange={(e) => setLicenseInput(e.target.value)}
+                        placeholder="Digite a senha de liberação"
+                        className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                       />
                     </div>
-                    <div className="flex flex-col gap-gutter-xs">
-                      <label
-                        htmlFor="modal-admin-time"
-                        className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+
+                    {isAdmin && (
+                      <div className="grid grid-cols-2 gap-gutter-sm">
+                        <div className="flex flex-col gap-gutter-xs">
+                          <label
+                            htmlFor="modal-admin-date"
+                            className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                          >
+                            Data do vencimento
+                          </label>
+                          <input
+                            id="modal-admin-date"
+                            type="text"
+                            maxLength={10}
+                            value={adminDateInput}
+                            onChange={(e) => setAdminDateInput(e.target.value)}
+                            placeholder="DD/MM/AAAA"
+                            className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-gutter-xs">
+                          <label
+                            htmlFor="modal-admin-time"
+                            className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                          >
+                            Hora do vencimento
+                          </label>
+                          <input
+                            id="modal-admin-time"
+                            type="text"
+                            maxLength={5}
+                            value={adminTimeInput}
+                            onChange={(e) => setAdminTimeInput(e.target.value)}
+                            placeholder="HH:mm"
+                            className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {licenseFeedback && (
+                      <p
+                        className={`font-body text-body-sm ${
+                          licenseFeedback.type === 'success'
+                            ? 'text-success'
+                            : 'text-light-error dark:text-dark-error'
+                        }`}
                       >
-                        Hora do vencimento
-                      </label>
-                      <input
-                        id="modal-admin-time"
-                        type="text"
-                        maxLength={5}
-                        value={adminTimeInput}
-                        onChange={(e) => setAdminTimeInput(e.target.value)}
-                        placeholder="HH:mm"
-                        className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                )}
+                        {licenseFeedback.text}
+                      </p>
+                    )}
 
-                {licenseFeedback && (
-                  <p
-                    className={`font-body text-body-sm ${
-                      licenseFeedback.type === 'success'
-                        ? 'text-success'
-                        : 'text-light-error dark:text-dark-error'
-                    }`}
-                  >
-                    {licenseFeedback.text}
-                  </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleRenewSubmit()}
+                      className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg cursor-pointer hover:opacity-95"
+                    >
+                      {isAdmin ? 'Salvar senha e vencimento' : 'Validar e liberar'}
+                    </button>
+                  </>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => void handleRenewSubmit()}
-                  className="w-full rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container py-2.5 font-label text-label-lg cursor-pointer hover:opacity-95"
-                >
-                  {isAdmin ? 'Salvar senha e vencimento' : 'Validar e liberar'}
-                </button>
 
                 <div className={`grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} gap-gutter-sm`}>
                   <button
@@ -1476,7 +1488,7 @@ export function MenuView({
                     }}
                     className="rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest text-light-on-surface dark:text-dark-on-surface py-2 font-label text-label-sm cursor-pointer"
                   >
-                    Painel
+                    {isAdmin ? 'Painel' : 'Ver Pedidos'}
                   </button>
                   {isAdmin && (
                     <button
@@ -1521,7 +1533,7 @@ export function MenuView({
                         : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                     }`}
                   >
-                    Área do Vendedor
+                    Área da Vendedora
                   </button>
                   <button
                     type="button"
@@ -1561,7 +1573,7 @@ export function MenuView({
                     className="flex flex-col gap-gutter-sm"
                   >
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      O acesso ao Painel do Vendedor é feito somente com a{' '}
+                      Acesso da vendedora ao aplicativo e aos pedidos usando somente a{' '}
                       <strong className="text-light-on-surface dark:text-dark-on-surface">
                         senha de liberação mensal
                       </strong>{' '}
@@ -1571,6 +1583,12 @@ export function MenuView({
                       </strong>
                       .
                     </p>
+
+                    {!supabaseConfigured && (
+                      <p className="font-body text-body-sm text-accent">
+                        Conexão Supabase pendente neste servidor: configure SUPABASE_URL e SUPABASE_SECRET_KEY nas variáveis de ambiente para sincronizar a senha mensal e os pedidos.
+                      </p>
+                    )}
 
                     {!vendorPasswordConfigured && (
                       <p className="font-body text-body-sm text-accent">
@@ -1627,7 +1645,7 @@ export function MenuView({
                         vpn_key
                       </span>
                       <span>
-                        {authLoading ? 'Validando...' : 'Liberar e Entrar no Painel'}
+                        {authLoading ? 'Validando...' : 'Liberar e Entrar nos Pedidos'}
                       </span>
                     </button>
                   </form>
@@ -1766,10 +1784,16 @@ export function MenuView({
                               e.preventDefault();
                               setLocalLoginError('');
                               if (adminOnlyPassInput.length < 4) {
-                                setLocalLoginError('Informe a senha do Administrador.');
+                                setLocalLoginError(
+                                  adminPasswordConfigured
+                                    ? 'Informe a senha do Administrador.'
+                                    : 'Crie uma senha com pelo menos 4 caracteres.',
+                                );
                                 return;
                               }
-                              const ok = await onSignInAdminPassword(adminOnlyPassInput);
+                              const ok = adminPasswordConfigured
+                                ? await onSignInAdminPassword(adminOnlyPassInput)
+                                : await onBootstrapAdminPassword(adminOnlyPassInput);
                               if (ok) {
                                 setAdminOnlyPassInput('');
                                 setLicenseOpen(false);
@@ -1777,25 +1801,37 @@ export function MenuView({
                             }}
                             className="flex flex-col gap-gutter-sm"
                           >
+                            {!adminPasswordConfigured && (
+                              <p className="font-body text-body-sm text-accent">
+                                Primeiro acesso: defina abaixo a senha inicial do Administrador {ADMIN_NAME}.
+                              </p>
+                            )}
+
                             <div className="flex flex-col gap-gutter-xs">
                               <label
                                 htmlFor="admin-only-password-input"
                                 className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                               >
-                                Senha do Administrador
+                                {adminPasswordConfigured
+                                  ? 'Senha do Administrador'
+                                  : 'Criar senha inicial do Administrador'}
                               </label>
                               <div className="relative">
                                 <input
                                   id="admin-only-password-input"
                                   type={showAdminOnlyPass ? 'text' : 'password'}
-                                  autoComplete="current-password"
+                                  autoComplete={adminPasswordConfigured ? 'current-password' : 'new-password'}
                                   maxLength={72}
                                   value={adminOnlyPassInput}
                                   onChange={(e) => {
                                     setAdminOnlyPassInput(e.target.value);
                                     if (localLoginError) setLocalLoginError('');
                                   }}
-                                  placeholder="Digite a senha do administrador"
+                                  placeholder={
+                                    adminPasswordConfigured
+                                      ? 'Digite a senha do administrador'
+                                      : 'Escolha a senha do administrador'
+                                  }
                                   className="w-full rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary-container dark:focus:border-dark-primary-container focus:outline-none"
                                 />
                                 <button
@@ -1829,7 +1865,11 @@ export function MenuView({
                                 admin_panel_settings
                               </span>
                               <span>
-                                {authLoading ? 'Verificando...' : 'Entrar como Administrador'}
+                                {authLoading
+                                  ? 'Verificando...'
+                                  : adminPasswordConfigured
+                                    ? 'Entrar como Administrador'
+                                    : 'Criar senha e entrar'}
                               </span>
                             </button>
                           </form>

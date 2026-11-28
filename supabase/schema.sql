@@ -5,7 +5,7 @@ create table if not exists public.store_settings (
   id text primary key default 'main',
   store_open boolean not null default true,
   is_locked boolean not null default false,
-  expiry_date text not null default '10/12/2026 23:59',
+  expiry_date text not null default '31/12/2026 23:59',
   paused_ids jsonb not null default '["coca-1l"]'::jsonb,
   current_key text not null default '',
   orders_today_base integer not null default 0,
@@ -61,5 +61,5 @@ alter table public.staff_roles enable row level security;
 insert into public.store_settings (
   id, store_open, is_locked, expiry_date, paused_ids, current_key, orders_today_base, revenue_today_base
 ) values (
-  'main', true, false, '10/12/2026 23:59', '["coca-1l"]'::jsonb, '', 0, 0.00
+  'main', true, false, '31/12/2026 23:59', '["coca-1l"]'::jsonb, '', 0, 0.00
 ) on conflict (id) do nothing;
