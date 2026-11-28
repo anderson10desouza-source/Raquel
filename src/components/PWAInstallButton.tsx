@@ -5,10 +5,17 @@ interface PWAInstallButtonProps {
   compact?: boolean;
 }
 
+function checkIsInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /FBAN|FBAV|Instagram|WhatsApp|Line\/|Twitter|Snapchat|; wv\)/i.test(ua);
+}
+
 export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   if (isInstalled) {
     return null;
@@ -16,6 +23,9 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
 
   const isInIframe =
     typeof window !== 'undefined' && window.self !== window.top;
+  const isInAppBrowser = checkIsInAppBrowser();
+  const appOrigin =
+    typeof window !== 'undefined' ? window.location.origin : '';
 
   const handleClick = async () => {
     if (isInstallable) {
@@ -30,7 +40,19 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
       }
       return;
     }
+    setCopiedLink(false);
     setShowGuide(true);
+  };
+
+  const handleCopyLink = async () => {
+    if (!appOrigin || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(appOrigin);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // Ignore clipboard permission errors
+    }
   };
 
   return (
@@ -77,7 +99,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
                     Instalar App Raquel
                   </h3>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Acesso rápido na tela inicial do celular ou PC
+                    Instalado pelo navegador (não gera arquivo .apk)
                   </p>
                 </div>
               </div>
@@ -93,11 +115,42 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
               </button>
             </div>
 
-            {isInIframe && (
-              <div className="rounded-md bg-light-surface-container dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2.5">
-                <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-                  Abra o site diretamente no navegador (fora da visualização incorporada) para ativar o botão de instalação automática.
+            {isInAppBrowser && (
+              <div className="rounded-md bg-light-error-container dark:bg-dark-error-container border border-light-error dark:border-dark-error px-3 py-2.5">
+                <p className="font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
+                  Você abriu o link dentro de outro aplicativo (ex.: WhatsApp ou Instagram). Toque nos <strong>3 pontinhos (⋮)</strong> no canto superior e selecione <strong>Abrir no Chrome</strong> (ou Safari) para instalar.
                 </p>
+              </div>
+            )}
+
+            {isInIframe && (
+              <div className="rounded-md bg-light-surface-container dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2.5 flex flex-col gap-2">
+                <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                  Aqui dentro da prévia do AI Studio o navegador bloqueia a instalação automática. Abra em uma aba normal do Chrome/Safari para instalar:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={appOrigin || '/'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-3.5 py-1.5 font-label text-label-sm hover:opacity-95"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      open_in_new
+                    </span>
+                    <span>Abrir fora da prévia</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLink()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface px-3.5 py-1.5 font-label text-label-sm cursor-pointer hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      {copiedLink ? 'check' : 'content_copy'}
+                    </span>
+                    <span>{copiedLink ? 'Link copiado!' : 'Copiar link'}</span>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -118,19 +171,32 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
               </div>
             ) : (
               <div className="flex flex-col gap-2 font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                <p>No <strong>Android, Chrome ou Edge</strong>:</p>
+                <p>Para instalar pelo <strong>Chrome ou Edge</strong>:</p>
                 <ol className="list-decimal list-inside flex flex-col gap-1.5 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   <li>
-                    Toque no menu <strong>⋮</strong> (ou ícone de instalar na barra de endereço).
+                    Toque no menu <strong>⋮</strong> (canto superior direito do navegador).
                   </li>
                   <li>
-                    Escolha <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.
+                    Toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.
                   </li>
                   <li>
-                    Confirme em <strong>Instalar</strong>.
+                    Confirme em <strong>Instalar</strong> para criar o ícone no celular ou PC.
                   </li>
                 </ol>
               </div>
+            )}
+
+            {!isInIframe && appOrigin && (
+              <button
+                type="button"
+                onClick={() => void handleCopyLink()}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface py-2 font-label text-label-sm cursor-pointer hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  {copiedLink ? 'check' : 'content_copy'}
+                </span>
+                <span>{copiedLink ? 'Link copiado!' : 'Copiar link para enviar ao celular'}</span>
+              </button>
             )}
 
             <button

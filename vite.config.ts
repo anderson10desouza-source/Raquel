@@ -12,6 +12,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        useCredentials: true,
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -21,6 +22,7 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
+          lang: 'pt-BR',
           name: 'Raquel Hamburgueria',
           short_name: 'Raquel',
           description: 'Cardápio digital interativo e painel de pedidos da Raquel Hamburgueria.',
