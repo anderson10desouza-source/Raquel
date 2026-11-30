@@ -155,6 +155,8 @@ export function VendorView({
 
   const [staffCreateMode, setStaffCreateMode] = useState<'vendedor' | 'administrador'>('vendedor');
   const [staffNameInput, setStaffNameInput] = useState('');
+  const [vendorQuickPass, setVendorQuickPass] = useState('');
+  const [showVendorQuickPass, setShowVendorQuickPass] = useState(false);
   const [adminOnlyNewPass, setAdminOnlyNewPass] = useState('');
   const [showAdminOnlyNewPass, setShowAdminOnlyNewPass] = useState(false);
   const [staffEmailInput, setStaffEmailInput] = useState('');
@@ -318,6 +320,45 @@ export function VendorView({
             ? error.message
             : 'Não foi possível restaurar a senha dos Secrets.',
       });
+    }
+  };
+
+  const handleUpdateVendorQuickPasswordClick = async () => {
+    const cleanKey = vendorQuickPass.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (cleanKey.length < 4) {
+      setStaffFeedback({
+        type: 'error',
+        text: 'A senha da Vendedora deve ter pelo menos 4 caracteres (letras, números ou hífen).',
+      });
+      return;
+    }
+
+    const fallbackExpiry = `${adminDateInput.trim()} ${adminTimeInput.trim()}`;
+    const targetExpiry = isValidDateTimeBR(license.expiryDate)
+      ? license.expiryDate
+      : isValidDateTimeBR(fallbackExpiry)
+        ? fallbackExpiry
+        : '31/12/2026 23:59';
+
+    setStaffFeedback(null);
+    setSavingStaff(true);
+    try {
+      await onSaveAdminLicense(cleanKey, targetExpiry);
+      setVendorQuickPass('');
+      setStaffFeedback({
+        type: 'success',
+        text: `Senha da Vendedora atualizada para ${cleanKey} no Supabase (vencimento ${targetExpiry}).`,
+      });
+    } catch (error) {
+      setStaffFeedback({
+        type: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível atualizar a senha da Vendedora.',
+      });
+    } finally {
+      setSavingStaff(false);
     }
   };
 
@@ -1368,9 +1409,60 @@ export function VendorView({
                         <strong className="text-light-on-surface dark:text-dark-on-surface">
                           Senha de Liberação Mensal
                         </strong>{' '}
-                        definida no cartão <strong>Licença Mensal</strong> ou no Secret{' '}
-                        <span className="font-mono">LICENSE_RELEASE_KEY</span> aqui no AI Studio.
+                        salva abaixo no Supabase (ou definida no cartão <strong>Licença Mensal</strong>).
                       </p>
+                    </div>
+
+                    <div className="flex flex-col gap-gutter-xs">
+                      <label
+                        htmlFor="staff-vendor-only-password"
+                        className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                      >
+                        Nova senha da Vendedora (mínimo 4 caracteres)
+                      </label>
+                      <div className="flex items-center gap-gutter-sm">
+                        <div className="relative flex-1 min-w-0">
+                          <input
+                            id="staff-vendor-only-password"
+                            type={showVendorQuickPass ? 'text' : 'password'}
+                            maxLength={40}
+                            value={vendorQuickPass}
+                            onChange={(e) => {
+                              setVendorQuickPass(e.target.value);
+                              if (staffFeedback) setStaffFeedback(null);
+                            }}
+                            placeholder="Digite a nova senha da Vendedora"
+                            className="w-full rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant pl-3 pr-10 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary-container dark:focus:border-dark-primary-container"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowVendorQuickPass((v) => !v)}
+                            aria-label={showVendorQuickPass ? 'Ocultar senha' : 'Mostrar senha'}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                              {showVendorQuickPass ? 'visibility_off' : 'visibility'}
+                            </span>
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingStaff}
+                          onClick={() => void handleUpdateVendorQuickPasswordClick()}
+                          className="shrink-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-gutter-lg py-gutter-sm font-label text-label-lg cursor-pointer disabled:opacity-50"
+                        >
+                          {savingStaff ? 'Salvando...' : 'Salvar Vendedora'}
+                        </button>
+                      </div>
+                      {licenseKeyInDb && onClearLicenseKeyOverride && (
+                        <button
+                          type="button"
+                          onClick={() => void handleClearLicenseOverrideClick()}
+                          className="text-left font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant underline cursor-pointer mt-1"
+                        >
+                          Usar senha dos Secrets do AI Studio (remover senha salva aqui)
+                        </button>
+                      )}
                     </div>
 
                     <div className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs">

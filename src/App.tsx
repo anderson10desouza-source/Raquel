@@ -909,7 +909,9 @@ export default function App() {
     if (userRole !== 'administrador') return;
     const sanitizedKey = newKey.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40);
     const trimmedExpiry = newExpiry.trim();
-    if (sanitizedKey.length < 4 || !isValidDateTimeBR(trimmedExpiry)) return;
+    if (sanitizedKey.length < 4 || !isValidDateTimeBR(trimmedExpiry)) {
+      throw new Error('Informe uma senha válida (mínimo 4 caracteres) e data/hora de vencimento no formato DD/MM/AAAA HH:mm.');
+    }
 
     const data = await apiFetch<{
       public: {
